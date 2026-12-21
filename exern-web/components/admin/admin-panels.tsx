@@ -14,12 +14,14 @@ import {
 } from "@/components/admin/admin-feedback";
 import { QuestionsPanel } from "@/components/admin/questions-panel";
 import { InstructionsPanel } from "@/components/admin/instructions-panel";
+import { GalleryPanel } from "@/components/admin/gallery-panel";
 
 export type AdminTab =
   | "hero"
   | "products"
   | "why"
   | "events"
+  | "gallery"
   | "footer"
   | "questions"
   | "instructions"
@@ -1527,6 +1529,10 @@ export function AdminPanels({ tab, device, data, setData, onSaved }: PanelProps)
 
   if (tab === "events") {
     return <EventsPanel data={data} setData={setData} onSaved={onSaved} />;
+  }
+
+  if (tab === "gallery") {
+    return <GalleryPanel data={data} device={device} setData={setData} onSaved={onSaved} />;
   }
 
   if (tab === "footer") {

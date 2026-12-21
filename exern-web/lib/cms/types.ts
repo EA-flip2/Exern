@@ -119,6 +119,20 @@ export type InstructionStepRow = {
   sort_order: number;
 };
 
+export type GalleryDevice = "desktop" | "mobile";
+
+export type GalleryItemRow = {
+  id: string;
+  device: GalleryDevice;
+  storage_path: string;
+  alt: string;
+  caption: string;
+  sort_order: number;
+  is_visible: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
 export type CmsBundle = {
   text: Record<string, string>;
   textRows: SiteTextRow[];
@@ -132,4 +146,5 @@ export type CmsBundle = {
   instructionSets: InstructionSetRow[];
   instructionMedia: InstructionMediaRow[];
   instructionSteps: InstructionStepRow[];
+  galleryItems: GalleryItemRow[];
 };

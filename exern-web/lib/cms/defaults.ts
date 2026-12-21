@@ -65,6 +65,9 @@ export function defaultCmsBundle(): CmsBundle {
       "A brushed silver card that shares who you are, instantly.",
     "products.cards.enquire": "Enquire",
     "legal.rights": "© 2026 Exern Group. All rights reserved.",
+    "gallery.title": "Gallery & Reviews",
+    "gallery.subtitle": "Moments and kind words from our customers.",
+    "gallery.fit": "fill",
   };
 
   return {
@@ -426,5 +429,6 @@ export function defaultCmsBundle(): CmsBundle {
       { id: "how-to-2", set_id: "how-to", text: "Your profile opens instantly", sort_order: 1 },
       { id: "how-to-3", set_id: "how-to", text: "Save or connect with one touch", sort_order: 2 },
     ],
+    galleryItems: [],
   };
 }

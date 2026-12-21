@@ -95,6 +95,84 @@ export async function prepareUploadBuffer(
   };
 }
 
+export type PreparedGalleryUpload = PreparedUpload & {
+  thumb: Buffer;
+  landscape?: boolean;
+};
+
+function scaleToLongSide(width: number, height: number, maxLong: number) {
+  const long = Math.max(width, height);
+  if (long <= maxLong || width <= 0 || height <= 0) {
+    return { width, height };
+  }
+  const scale = maxLong / long;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+export async function prepareGalleryUpload(buffer: Buffer, kind: DetectedKind): Promise<PreparedGalleryUpload> {
+  assertFileSize(buffer);
+  if (kind !== "jpeg" && kind !== "png" && kind !== "webp") {
+    throw new Error("Unsupported file type. Use JPG, PNG or WebP.");
+  }
+
+  const image = sharp(buffer, { failOn: "none" }).rotate();
+  const meta = await image.metadata();
+  const width = meta.width ?? 0;
+  const height = meta.height ?? 0;
+  const landscape = width > height;
+
+  const warnings: string[] = [];
+  if (width < 1050 || height < 1350) {
+    warnings.push(
+      `This image is ${width}×${height}. Recommended size is 1050 × 1350 pixels (portrait) for both desktop and mobile.`,
+    );
+  }
+  if (landscape) {
+    warnings.push(
+      "Landscape photos will be cropped on the cards unless you choose “Show whole image”.",
+    );
+  }
+
+  const fullSize = scaleToLongSide(width, height, 1600);
+  const thumbSize = scaleToLongSide(width, height, 1280);
+
+  const body = await image
+    .clone()
+    .resize({
+      width: fullSize.width,
+      height: fullSize.height,
+      withoutEnlargement: true,
+      fit: "inside",
+    })
+    .webp({ quality: 90 })
+    .toBuffer();
+
+  const thumb = await image
+    .clone()
+    .resize({
+      width: thumbSize.width,
+      height: thumbSize.height,
+      withoutEnlargement: true,
+      fit: "inside",
+    })
+    .webp({ quality: 90 })
+    .toBuffer();
+
+  return {
+    body,
+    thumb,
+    contentType: "image/webp",
+    extension: "webp",
+    width,
+    height,
+    landscape,
+    warning: warnings.length ? warnings.join(" ") : undefined,
+  };
+}
+
 export function storageObjectPath(folder: string, extension: string) {
   const safe = folder.replace(/[^a-z0-9/_-]/gi, "").replace(/\/+/g, "/").replace(/^\/|\/$/g, "");
   const stamp = Date.now();

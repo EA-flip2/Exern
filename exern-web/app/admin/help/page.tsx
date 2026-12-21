@@ -94,6 +94,56 @@ export default function AdminHelpPage() {
         <li>If you have several media items, the public tab shows a carousel (arrows, dots, swipe). One item shows on its own.</li>
       </ul>
       <p>After every Save, the public pages refresh so the live tab updates straight away.</p>
+
+      <h2>Gallery & Reviews</h2>
+      <p>
+        The Gallery & Reviews section sits on the homepage between Events and the footer. It only appears if at least
+        one image is visible. Desktop and mobile each have their own set of up to 6 images.
+      </p>
+      <h3>Add images</h3>
+      <ol>
+        <li>Open Gallery & Reviews in the sidebar.</li>
+        <li>Use the Desktop / Mobile toggle. The banner tells you which set you are editing.</li>
+        <li>
+          Use Add image or drop JPG, PNG or WebP files (max 10MB) onto the panel. Several files at once fill free
+          slots.
+        </li>
+        <li>
+          Recommended size for both versions: 1050 × 1350 pixels (portrait). Smaller files show a warning. Landscape
+          photos are cropped unless Image fit is “Show whole image”.
+        </li>
+        <li>You cannot add a seventh image. Remove one first.</li>
+      </ol>
+      <h3>Replace, reorder, hide, remove</h3>
+      <ul>
+        <li>Replace keeps the slot and swaps the file.</li>
+        <li>Move earlier / Move later changes the order on the live carousel.</li>
+        <li>Hide keeps the file but removes it from the public gallery. Show puts it back.</li>
+        <li>Remove deletes the image after you confirm. Undo is available in the message for about 10 seconds.</li>
+      </ul>
+      <h3>Copy a set</h3>
+      <p>
+        Copy desktop images to mobile (or the reverse) replaces the other set. Confirm first. Undo is offered for about
+        10 seconds.
+      </p>
+      <h3>Labels and heading</h3>
+      <ul>
+        <li>Alt text describes the image for people who cannot see it.</li>
+        <li>Label under the image is optional and limited to 40 characters.</li>
+        <li>
+          Section title and subtitle are editable. Defaults: “Gallery & Reviews” and “Moments and kind words from our
+          customers.”
+        </li>
+      </ul>
+      <h3>Image fit</h3>
+      <ul>
+        <li>Fill (crop) fills the portrait card and crops overflow. This is the default.</li>
+        <li>Show whole image keeps the full photo inside the card with a light letterbox.</li>
+      </ul>
+      <p>
+        After every save, the public homepage refreshes so the gallery updates straight away. Preview shows the live
+        section in a desktop or phone frame matching the toggle.
+      </p>
     </article>
   );
 }

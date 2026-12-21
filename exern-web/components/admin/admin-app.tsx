@@ -17,6 +17,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: "products", label: "Products" },
   { id: "why", label: "Why Exern" },
   { id: "events", label: "Events" },
+  { id: "gallery", label: "Gallery & Reviews" },
   { id: "footer", label: "Footer and Contact" },
   { id: "questions", label: "Questions" },
   { id: "instructions", label: "Instructions (See It in Action)" },

@@ -1,8 +1,10 @@
 import { Events } from "@/components/events";
+import { GallerySection } from "@/components/gallery/gallery-section";
 import { Hero } from "@/components/hero";
 import { SiteFooter } from "@/components/site-footer";
 import { HomeTabs } from "@/components/home-tabs";
 import { getCmsBundle } from "@/lib/cms/content";
+import { mapGallery } from "@/lib/gallery";
 import {
   mapEvents,
   mapHero,
@@ -41,6 +43,7 @@ export default async function HomePage() {
           subtitle={copy.eventsSubtitle}
           viewLabel={copy.eventsView}
         />
+        <GallerySection gallery={mapGallery(bundle)} />
       </main>
       <SiteFooter />
     </>

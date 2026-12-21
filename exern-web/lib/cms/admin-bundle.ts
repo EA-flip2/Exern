@@ -3,6 +3,7 @@ import type {
   EventRow,
   FaqQuestionRow,
   FaqRow,
+  GalleryItemRow,
   InstructionMediaRow,
   InstructionSetRow,
   InstructionStepRow,
@@ -27,6 +28,7 @@ export type AdminCmsData = {
   instructionSets: InstructionSetRow[];
   instructionMedia: InstructionMediaRow[];
   instructionSteps: InstructionStepRow[];
+  galleryItems: GalleryItemRow[];
 };
 
 export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
@@ -44,6 +46,7 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     setsRes,
     mediaRes,
     stepsRes,
+    galleryRes,
   ] = await Promise.all([
     supabase.from("site_text").select("*").order("key"),
     supabase.from("site_images").select("*").order("sort_order"),
@@ -62,6 +65,7 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     supabase.from("instruction_sets").select("*").order("sort_order"),
     supabase.from("instruction_media").select("*").order("sort_order"),
     supabase.from("instruction_steps").select("*").order("sort_order"),
+    supabase.from("gallery_items").select("*").order("sort_order"),
   ]);
 
   if (
@@ -91,5 +95,6 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     instructionSets: setsRes.error ? [] : ((setsRes.data ?? []) as InstructionSetRow[]),
     instructionMedia: mediaRes.error ? [] : ((mediaRes.data ?? []) as InstructionMediaRow[]),
     instructionSteps: stepsRes.error ? [] : ((stepsRes.data ?? []) as InstructionStepRow[]),
+    galleryItems: galleryRes.error ? [] : ((galleryRes.data ?? []) as GalleryItemRow[]),
   };
 }

@@ -44,6 +44,8 @@ export function mapSite(bundle: CmsBundle) {
     eventsTitle: t(bundle, "events.title", "Our Events"),
     eventsSubtitle: t(bundle, "events.subtitle"),
     eventsView: t(bundle, "events.view", "View event"),
+    galleryTitle: t(bundle, "gallery.title", "Gallery & Reviews"),
+    gallerySubtitle: t(bundle, "gallery.subtitle", "Moments and kind words from our customers."),
     faqTitle: t(bundle, "faq.title", "Frequently Asked Questions"),
     partnersTitle: t(bundle, "partners.title", "Our Partners & Sponsors"),
     contactTitle: t(bundle, "contact.title", "Connect with us"),

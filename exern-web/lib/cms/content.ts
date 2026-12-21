@@ -6,6 +6,7 @@ import type {
   EventImageRow,
   EventRow,
   FaqRow,
+  GalleryItemRow,
   InstructionMediaRow,
   InstructionSetRow,
   InstructionStepRow,
@@ -40,6 +41,7 @@ export async function getCmsBundle(): Promise<CmsBundle> {
       setsRes,
       mediaRes,
       stepsRes,
+      galleryRes,
     ] = await Promise.all([
       supabase.from("site_text").select("*"),
       supabase.from("site_images").select("*").order("sort_order"),
@@ -52,6 +54,7 @@ export async function getCmsBundle(): Promise<CmsBundle> {
       supabase.from("instruction_sets").select("*").order("sort_order"),
       supabase.from("instruction_media").select("*").order("sort_order"),
       supabase.from("instruction_steps").select("*").order("sort_order"),
+      supabase.from("gallery_items").select("*").order("sort_order"),
     ]);
 
     if (
@@ -98,6 +101,9 @@ export async function getCmsBundle(): Promise<CmsBundle> {
       instructionSteps: stepsRes.error
         ? defaultCmsBundle().instructionSteps
         : ((stepsRes.data ?? []) as InstructionStepRow[]),
+      galleryItems: galleryRes.error
+        ? defaultCmsBundle().galleryItems
+        : ((galleryRes.data ?? []) as GalleryItemRow[]).filter((item) => item.is_visible),
     };
   } catch (error) {
     console.error("CMS unreachable", error);

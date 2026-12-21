@@ -58,3 +58,35 @@ Tips for video
 - If you have several media items, the public tab shows a carousel (arrows, dots, swipe). One item shows on its own.
 
 After every Save, the public pages refresh so the live tab updates straight away.
+
+Gallery & Reviews
+-----------------
+
+The Gallery & Reviews section sits on the homepage between Events and the footer. It only appears if at least one image is visible. Desktop and mobile each have their own set of up to 6 images.
+
+Add images
+1. Open Gallery & Reviews in the sidebar.
+2. Use the Desktop / Mobile toggle. The banner tells you which set you are editing.
+3. Use Add image or drop JPG, PNG or WebP files (max 10MB) onto the panel. Several files at once fill free slots.
+4. Recommended size for both versions: 1050 × 1350 pixels (portrait). Smaller files show a warning. Landscape photos are cropped unless Image fit is “Show whole image”.
+5. You cannot add a seventh image. Remove one first.
+
+Replace, reorder, hide, remove
+- Replace keeps the slot and swaps the file.
+- Move earlier / Move later changes the order on the live carousel.
+- Hide keeps the file but removes it from the public gallery. Show puts it back.
+- Remove deletes the image after you confirm. Undo is available in the message for about 10 seconds.
+
+Copy a set
+- Copy desktop images to mobile (or the reverse) replaces the other set. Confirm first. Undo is offered for about 10 seconds.
+
+Labels and heading
+- Alt text describes the image for people who cannot see it.
+- Label under the image is optional and limited to 40 characters.
+- Section title and subtitle are editable. Defaults: “Gallery & Reviews” and “Moments and kind words from our customers.”
+
+Image fit
+- Fill (crop) fills the portrait card and crops overflow. This is the default.
+- Show whole image keeps the full photo inside the card with a light letterbox.
+
+After every save, the public homepage refreshes so the gallery updates straight away. Preview shows the live section in a desktop or phone frame matching the toggle.
