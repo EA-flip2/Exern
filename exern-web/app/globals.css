@@ -1166,6 +1166,8 @@ button.shot {
 
 .action {
   justify-items: center;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 .player {
@@ -1269,35 +1271,87 @@ button.shot {
   margin: 0.4rem 0 0.85rem;
 }
 
-.set-switch {
-  display: flex;
-  gap: 0.35rem;
-  width: 100%;
-  max-width: 960px;
-  overflow-x: auto;
-  padding: 0.15rem;
+.action-sets {
+  position: relative;
+  display: grid;
+  gap: 32px;
+  width: min(960px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  padding: 24px;
+  overflow-x: hidden;
+  overflow-y: visible;
+  outline: none;
+}
+
+.action-sets.is-scrollable {
+  max-height: min(75vh, 720px);
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
   scrollbar-width: thin;
+  scrollbar-color: rgba(10, 46, 158, 0.35) transparent;
 }
 
-.set-switch-btn {
-  flex: none;
-  min-height: 44px;
-  padding: 0.55rem 1rem;
-  color: #243049;
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  background: var(--glass-light);
-  border: 1px solid var(--glass-border);
+.action-sets.is-scrollable::-webkit-scrollbar {
+  width: 6px;
+}
+
+.action-sets.is-scrollable::-webkit-scrollbar-thumb {
+  background: rgba(10, 46, 158, 0.35);
   border-radius: 999px;
-  box-shadow: var(--glass-inset);
-  cursor: pointer;
-  backdrop-filter: blur(12px);
 }
 
-.set-switch-btn[aria-selected="true"] {
-  color: var(--ink);
-  background: rgba(28, 184, 97, 0.86);
+.action-sets:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 16px;
+}
+
+.action-sets.has-fade-top::before,
+.action-sets.has-fade-bottom::after {
+  content: "";
+  position: sticky;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: block;
+  height: 28px;
+  pointer-events: none;
+}
+
+.action-sets.has-fade-top::before {
+  top: 0;
+  margin-bottom: -28px;
+  background: linear-gradient(to bottom, rgba(254, 254, 254, 0.92), transparent);
+}
+
+.action-sets.has-fade-bottom::after {
+  bottom: 0;
+  margin-top: -28px;
+  background: linear-gradient(to top, rgba(254, 254, 254, 0.92), transparent);
+}
+
+.action-set {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.action-set-title {
+  margin: 0;
+  max-width: 40rem;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 700px) {
+  .action-sets.is-scrollable {
+    max-height: 70vh;
+  }
 }
 
 .action-subtitle {

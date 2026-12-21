@@ -237,8 +237,8 @@ export function mapInstructionSets(bundle: CmsBundle): PublicInstructionSet[] {
       .map((item) => ({
         id: item.id,
         kind: item.kind,
-        src: item.storage_path ? srcOf(item.storage_path) : "",
-        poster: item.poster_path ? srcOf(item.poster_path) : "",
+        src: item.storage_path ? srcOf(item.storage_path, set.updated_at) : "",
+        poster: item.poster_path ? srcOf(item.poster_path, set.updated_at) : "",
         alt: item.alt,
         caption: item.caption,
         embedUrl: item.kind === "video_link" && item.video_url ? parseVideoLink(item.video_url)?.embedUrl ?? "" : "",

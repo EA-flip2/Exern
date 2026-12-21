@@ -7,11 +7,25 @@ import { mediaPublicUrl } from "@/lib/supabase/env";
 import { adminForm, adminJson } from "@/components/admin/admin-api";
 import {
   BusyButton,
+  LiveBadge,
   StatusBadge,
   useAdminFeedback,
   type AdminSavedEvent,
   type ItemSaveState,
 } from "@/components/admin/admin-feedback";
+
+function liveSaved(
+  label: string,
+  id: string,
+  expect: "visible" | "absent" = "visible",
+  title?: string,
+): AdminSavedEvent {
+  return {
+    label,
+    viewHref: "/#content",
+    liveCheck: { kind: "instruction", id, expect, title },
+  };
+}
 
 function thumb(path: string | null | undefined) {
   return path ? mediaPublicUrl(path) : "";
@@ -85,7 +99,7 @@ export function InstructionsPanel({
         })),
       }));
       setItemState("saved");
-      onSaved({ label: "Instruction set order saved", viewHref: "/#content" });
+      onSaved(liveSaved("Instruction set order saved", order[0] ?? sets[0].id));
     } catch (error) {
       setItemState("failed");
       failed(error, "Try Move up or Move down again.");
@@ -123,7 +137,7 @@ export function InstructionsPanel({
               setData((prev) => ({ ...prev, instructionSets: [...prev.instructionSets, result.set] }));
               setEditId(result.set.id);
               setItemState("saved");
-              onSaved({ label: "Instruction set added", viewHref: "/#content" });
+              onSaved(liveSaved("Instruction set added", result.set.id, "visible", result.set.title));
             }).catch((error) => {
               setItemState("failed");
               failed(error, "Try Add instruction set again.");
@@ -170,10 +184,14 @@ export function InstructionsPanel({
                   }));
                   setItemState("saved");
                   onSaved({
-                    label: result.set.is_published
-                      ? `Instruction set “${set.title || "Untitled set"}” shown`
-                      : `Instruction set “${set.title || "Untitled set"}” hidden`,
-                    viewHref: "/#content",
+                    ...liveSaved(
+                      result.set.is_published
+                        ? `Instruction set “${set.title || "Untitled set"}” shown`
+                        : `Instruction set “${set.title || "Untitled set"}” hidden`,
+                      set.id,
+                      result.set.is_published ? "visible" : "absent",
+                      set.title,
+                    ),
                     undo: async () => {
                       const reverted = await adminJson<{ set: InstructionSetRow }>("/api/admin/instructions", {
                         method: "PATCH",
@@ -215,7 +233,14 @@ export function InstructionsPanel({
                       instructionSteps: prev.instructionSteps.filter((item) => item.set_id !== set.id),
                     }));
                     setItemState("saved");
-                    onSaved({ label: `Instruction set “${set.title || "Untitled set"}” deleted`, viewHref: "/#content" });
+                    onSaved(
+                      liveSaved(
+                        `Instruction set “${set.title || "Untitled set"}” deleted`,
+                        set.id,
+                        "absent",
+                        set.title,
+                      ),
+                    );
                   } catch (error) {
                     setItemState("failed");
                     failed(error, "Try Delete whole set again.");
@@ -261,6 +286,7 @@ function SetEditor({
   const [dirty, setDirtyFlag] = useState(false);
   const [itemState, setItemState] = useState<ItemSaveState>("saved");
   const [saving, setSaving] = useState(false);
+  const [liveState, setLiveState] = useState<"idle" | "live" | "pending">("idle");
   const fileImage = useRef<HTMLInputElement>(null);
   const fileVideo = useRef<HTMLInputElement>(null);
   const saveRef = useRef<() => Promise<void>>(async () => undefined);
@@ -337,12 +363,29 @@ function SetEditor({
       setDirtyFlag(false);
       clearDirty(setRow.id);
       setItemState("saved");
-      onSaved({
-        label: result.set.is_published
-          ? `Instruction set “${result.set.title || "Untitled set"}” saved`
-          : `Instruction set “${result.set.title || "Untitled set"}” saved (hidden)`,
-        viewHref: "/#content",
-      });
+      onSaved(
+        liveSaved(
+          result.set.is_published
+            ? `Instruction set “${result.set.title || "Untitled set"}” saved`
+            : `Instruction set “${result.set.title || "Untitled set"}” saved (hidden)`,
+          result.set.id,
+          result.set.is_published ? "visible" : "absent",
+          result.set.title,
+        ),
+      );
+      try {
+        const params = new URLSearchParams({
+          kind: "instruction",
+          id: result.set.id,
+          expect: result.set.is_published ? "visible" : "absent",
+          title: result.set.title,
+        });
+        const liveRes = await fetch(`/api/admin/live?${params}`, { cache: "no-store" });
+        const payload = (await liveRes.json().catch(() => ({}))) as { live?: boolean };
+        setLiveState(liveRes.ok && payload.live !== false ? "live" : "pending");
+      } catch {
+        setLiveState("pending");
+      }
     } catch (error) {
       setItemState("failed");
       failed(error, "Click Save again after fixing the title or steps.");
@@ -368,9 +411,10 @@ function SetEditor({
         setProgress(`Uploading image… ${percent}%`);
       });
       replaceMedia(result.media);
-      onSaved();
+      onSaved(liveSaved("Instruction image added", setRow.id, published ? "visible" : "absent", title));
       setProgress("Image added.");
     } catch (error) {
+      failed(error, "Try Add image again with a smaller JPG, PNG or WebP file.");
       setProgress(error instanceof Error ? error.message : "Upload failed.");
     }
   }
@@ -402,9 +446,10 @@ function SetEditor({
         const posted = await adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", poster);
         replaceMedia(posted.media);
       }
-      onSaved();
+      onSaved(liveSaved("Instruction video added", setRow.id, published ? "visible" : "absent", title));
       setProgress("Video added. You can replace the thumbnail if you want.");
     } catch (error) {
+      failed(error, "Try Add video file again with an MP4 or WebM under 50 MB.");
       setProgress(error instanceof Error ? error.message : "Upload failed.");
     }
   }
@@ -417,9 +462,10 @@ function SetEditor({
       });
       replaceMedia(result.media);
       setLink("");
-      onSaved();
+      onSaved(liveSaved("Instruction video link added", setRow.id, published ? "visible" : "absent", title));
       setProgress("Video link added.");
     } catch (error) {
+      failed(error, "Use a YouTube or Vimeo link, then try again.");
       setProgress(error instanceof Error ? error.message : "Could not add that link.");
     }
   }
@@ -430,15 +476,19 @@ function SetEditor({
     const order = media.map((item) => item.id);
     const [id] = order.splice(index, 1);
     order.splice(next, 0, id);
-    await adminJson("/api/admin/instructions/media", { method: "PATCH", json: { action: "reorder", order } });
-    setData((prev) => ({
-      ...prev,
-      instructionMedia: prev.instructionMedia.map((item) => {
-        const at = order.indexOf(item.id);
-        return at < 0 ? item : { ...item, sort_order: at };
-      }),
-    }));
-    onSaved();
+    try {
+      await adminJson("/api/admin/instructions/media", { method: "PATCH", json: { action: "reorder", order } });
+      setData((prev) => ({
+        ...prev,
+        instructionMedia: prev.instructionMedia.map((item) => {
+          const at = order.indexOf(item.id);
+          return at < 0 ? item : { ...item, sort_order: at };
+        }),
+      }));
+      onSaved(liveSaved("Instruction media order saved", setRow.id, published ? "visible" : "absent", title));
+    } catch (error) {
+      failed(error, "Try Move up or Move down again.");
+    }
   }
 
   return (
@@ -468,7 +518,10 @@ function SetEditor({
       <section className="card admin-panel">
         <div className="admin-panel-head">
           <h2>Set details</h2>
-          <StatusBadge state={itemState} />
+          <span className="admin-actions">
+            <StatusBadge state={itemState} />
+            <LiveBadge state={liveState} />
+          </span>
         </div>
         <label className="field">
           <span>Title</span>
@@ -559,7 +612,9 @@ function SetEditor({
                     void adminJson("/api/admin/instructions/media", {
                       method: "PATCH",
                       json: { media: { id: item.id, alt: event.target.value, caption: event.target.value } },
-                    }).then(() => onSaved())
+                    }).then(() =>
+                      onSaved(liveSaved("Instruction media saved", setRow.id, published ? "visible" : "absent", title)),
+                    )
                   }
                 />
               </label>
@@ -580,7 +635,9 @@ function SetEditor({
                       form.set("folder", "instructions");
                       void adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form).then((result) => {
                         replaceMedia(result.media);
-                        onSaved();
+                        onSaved(
+                          liveSaved("Instruction thumbnail saved", setRow.id, published ? "visible" : "absent", title),
+                        );
                       });
                     }}
                   />
@@ -615,7 +672,9 @@ function SetEditor({
                           ...prev,
                           instructionMedia: prev.instructionMedia.filter((row) => row.id !== item.id),
                         }));
-                        onSaved({ label: "Instruction media removed", viewHref: "/#content" });
+                        onSaved(
+                          liveSaved("Instruction media removed", setRow.id, published ? "visible" : "absent", title),
+                        );
                       } catch (error) {
                         failed(error, "Try Remove again.");
                       }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/cms/api-auth";
-import { revalidateCms } from "@/lib/cms/content";
+import { bumpInstructionSet, jsonAfterCmsWrite, revalidateCms } from "@/lib/cms/content";
 import {
   detectImageKind,
   prepareGalleryUpload,
@@ -88,8 +88,8 @@ export async function POST(request: Request) {
       await supabase.storage.from("site-media").remove([storage_path]);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    revalidateCms();
-    return NextResponse.json({ media: data, storage_path });
+    await bumpInstructionSet(supabase, set_id);
+    return jsonAfterCmsWrite({ media: data, storage_path });
   }
 
   if (purpose === "gallery_image") {
@@ -418,7 +418,7 @@ export async function POST(request: Request) {
     if (purpose === "instruction_poster") {
       const { data: existing } = await supabase
         .from("instruction_media")
-        .select("poster_path")
+        .select("poster_path, set_id")
         .eq("id", media_id)
         .maybeSingle();
       const { data, error } = await supabase
@@ -434,8 +434,8 @@ export async function POST(request: Request) {
       if (existing?.poster_path && existing.poster_path !== storage_path) {
         await supabase.storage.from("site-media").remove([existing.poster_path]);
       }
-      revalidateCms();
-      return NextResponse.json({ media: data, storage_path, warning });
+      await bumpInstructionSet(supabase, existing?.set_id ?? data?.set_id);
+      return jsonAfterCmsWrite({ media: data, storage_path, warning });
     }
 
     const { data: maxRow } = await supabase
@@ -461,8 +461,8 @@ export async function POST(request: Request) {
       await rollbackUpload();
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    revalidateCms();
-    return NextResponse.json({ media: data, storage_path, warning });
+    await bumpInstructionSet(supabase, set_id);
+    return jsonAfterCmsWrite({ media: data, storage_path, warning });
   }
 
   await rollbackUpload();

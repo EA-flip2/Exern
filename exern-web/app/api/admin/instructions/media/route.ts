@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminGuard } from "@/lib/cms/api-auth";
-import { revalidateCms } from "@/lib/cms/content";
+import { bumpInstructionSet, jsonAfterCmsWrite } from "@/lib/cms/content";
 import { parseVideoLink } from "@/lib/instructions";
 
 export async function POST(request: Request) {
@@ -40,8 +40,8 @@ export async function POST(request: Request) {
     .select("*")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  revalidateCms();
-  return NextResponse.json({ media: data });
+  await bumpInstructionSet(auth.supabase, body.set_id);
+  return jsonAfterCmsWrite({ media: data });
 }
 
 export async function PATCH(request: Request) {
@@ -67,8 +67,7 @@ export async function PATCH(request: Request) {
         .eq("id", body.order[i]);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    revalidateCms();
-    return NextResponse.json({ ok: true });
+    return jsonAfterCmsWrite({ ok: true });
   }
 
   const media = body.media;
@@ -88,8 +87,8 @@ export async function PATCH(request: Request) {
     .select("*")
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  revalidateCms();
-  return NextResponse.json({ media: data });
+  if (data?.set_id) await bumpInstructionSet(auth.supabase, data.set_id as string);
+  return jsonAfterCmsWrite({ media: data });
 }
 
 export async function DELETE(request: Request) {
@@ -106,13 +105,13 @@ export async function DELETE(request: Request) {
 
   const { data: row } = await auth.supabase
     .from("instruction_media")
-    .select("storage_path, poster_path")
+    .select("set_id, storage_path, poster_path")
     .eq("id", body.id)
     .maybeSingle();
   const { error } = await auth.supabase.from("instruction_media").delete().eq("id", body.id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const paths = [row?.storage_path, row?.poster_path].filter((path): path is string => Boolean(path));
   if (paths.length) await auth.supabase.storage.from("site-media").remove(paths);
-  revalidateCms();
-  return NextResponse.json({ ok: true });
+  if (row?.set_id) await bumpInstructionSet(auth.supabase, row.set_id);
+  return jsonAfterCmsWrite({ ok: true });
 }

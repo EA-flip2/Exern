@@ -12,13 +12,16 @@ Instructions (See It in Action)
 
 The See It in Action tab on the homepage shows instruction sets. A set is a title, optional subtitle, media (photos and videos), and a list of steps.
 
+How the live tab looks
+Published sets appear one under another in a single column, in list order. The column only grows as tall as its content when there are one or two sets. With three or more sets it stays about 75vh tall (about 70vh on a phone) and scrolls inside itself. The rest of the page still scrolls when you reach the end of that column.
+
 Create a set
 1. Open Instructions (See It in Action) in the sidebar.
-2. Click Add instruction set.
+2. Click Add instruction set. New sets start Published so they can appear on the site as soon as you add a title, media or steps.
 3. Type a title (and a short subtitle if you want).
 4. Choose Numbered or Bullets. The public page shows 1, 2, 3… or dots, to match this choice.
-5. Tick Published when the set is ready to appear on the site.
-6. Click Save. You will see a time stamp and a View on site link.
+5. Leave Published ticked when the set is ready to appear. Untick it (or click Hide on the list) to keep a draft off the live tab.
+6. Click Save. You will see a time stamp, a View on site link, and a Live on the website check.
 
 Add images
 - Click Add image. Use JPG, PNG or WebP, up to 10 MB.
@@ -40,7 +43,7 @@ Switch numbered and bullets
 - Change List style in the set editor and Save. Numbered uses brand-colour badges. Bullets uses small dots. The glass cards stay the same.
 
 Reorder sets
-- On the list, use Move up and Move down. The first published set is the default on the public tab.
+- On the list, use Move up and Move down. Order on the list is the order on the live tab, top to bottom.
 
 Hide or show a set
 - Hide keeps the set but removes it from the public tab. Show puts it back.
@@ -58,6 +61,12 @@ Tips for video
 - If you have several media items, the public tab shows a carousel (arrows, dots, swipe). One item shows on its own.
 
 After every Save, the public pages refresh so the live tab updates straight away.
+
+My change is not showing
+1. Check the green “Live on the website” badge after Save. Amber means “Saved, but not showing on the website yet” — the toast names the likely reason (usually Hidden / not published).
+2. Hard-refresh the homepage (Ctrl+F5), then open the See It in Action tab.
+3. Confirm the set is Published (or click Show on the list). Hidden sets never appear on the public tab.
+4. Confirm the set has a title and some media or steps. Empty drafts still list by title, but there is nothing to watch or follow until you add content.
 
 Gallery & Reviews
 -----------------

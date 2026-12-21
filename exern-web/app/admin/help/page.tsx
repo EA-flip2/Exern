@@ -29,15 +29,26 @@ export default function AdminHelpPage() {
         The See It in Action tab on the homepage shows instruction sets. A set is a title, optional subtitle, media
         (photos and videos), and a list of steps.
       </p>
+      <p>
+        Published sets appear one under another in a single column, in list order. The column only grows as tall as
+        its content when there are one or two sets. With three or more sets it stays about 75vh tall (about 70vh on a
+        phone) and scrolls inside itself. The rest of the page still scrolls when you reach the end of that column.
+      </p>
 
       <h3>Create a set</h3>
       <ol>
         <li>Open Instructions (See It in Action) in the sidebar.</li>
-        <li>Click Add instruction set.</li>
+        <li>
+          Click Add instruction set. New sets start Published so they can appear on the site as soon as you add a
+          title, media or steps.
+        </li>
         <li>Type a title (and a short subtitle if you want).</li>
         <li>Choose Numbered or Bullets. The public page shows 1, 2, 3… or dots, to match this choice.</li>
-        <li>Tick Published when the set is ready to appear on the site.</li>
-        <li>Click Save. You will see a time stamp and a View on site link.</li>
+        <li>
+          Leave Published ticked when the set is ready to appear. Untick it (or click Hide on the list) to keep a
+          draft off the live tab.
+        </li>
+        <li>Click Save. You will see a time stamp, a View on site link, and a Live on the website check.</li>
       </ol>
 
       <h3>Add images</h3>
@@ -77,7 +88,7 @@ export default function AdminHelpPage() {
 
       <h3>Reorder, hide, or delete</h3>
       <ul>
-        <li>On the list, use Move up and Move down. The first published set is the default on the public tab.</li>
+        <li>On the list, use Move up and Move down. Order on the list is the order on the live tab, top to bottom.</li>
         <li>Hide keeps the set but removes it from the public tab. Show puts it back.</li>
         <li>Delete on a step, then Save, removes that instruction. Delete all instructions in this set clears the list without deleting the set.</li>
         <li>
@@ -94,6 +105,20 @@ export default function AdminHelpPage() {
         <li>If you have several media items, the public tab shows a carousel (arrows, dots, swipe). One item shows on its own.</li>
       </ul>
       <p>After every Save, the public pages refresh so the live tab updates straight away.</p>
+
+      <h3>My change is not showing</h3>
+      <ol>
+        <li>
+          Check the green “Live on the website” badge after Save. Amber means “Saved, but not showing on the website
+          yet” — the message names the likely reason (usually Hidden / not published).
+        </li>
+        <li>Hard-refresh the homepage (Ctrl+F5), then open the See It in Action tab.</li>
+        <li>Confirm the set is Published (or click Show on the list). Hidden sets never appear on the public tab.</li>
+        <li>
+          Confirm the set has a title and some media or steps. Empty drafts still list by title, but there is nothing
+          to watch or follow until you add content.
+        </li>
+      </ol>
 
       <h2>Gallery & Reviews</h2>
       <p>

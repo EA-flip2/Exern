@@ -1,4 +1,5 @@
 import { cacheTag, revalidatePath, revalidateTag } from "next/cache";
+import { NextResponse } from "next/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { defaultCmsBundle } from "@/lib/cms/defaults";
 import type {
@@ -23,6 +24,7 @@ export const CMS_TAG = "cms";
 export async function getCmsBundle(): Promise<CmsBundle> {
   "use cache";
   cacheTag(CMS_TAG);
+  // Public pages read this bundle. Admin writes call revalidateCms() with the same tag.
 
   if (!supabaseConfigured()) return defaultCmsBundle();
   try {
@@ -72,6 +74,7 @@ export async function getCmsBundle(): Promise<CmsBundle> {
         images: imagesRes.error,
         slides: slidesRes.error,
         events: eventsRes.error,
+        instructions: setsRes.error || mediaRes.error || stepsRes.error,
       });
       return defaultCmsBundle();
     }
@@ -95,12 +98,16 @@ export async function getCmsBundle(): Promise<CmsBundle> {
       instructionSets: setsRes.error
         ? defaultCmsBundle().instructionSets
         : ((setsRes.data ?? []) as InstructionSetRow[]).filter((item) => item.is_published),
-      instructionMedia: mediaRes.error
+      instructionMedia: setsRes.error
         ? defaultCmsBundle().instructionMedia
-        : ((mediaRes.data ?? []) as InstructionMediaRow[]),
-      instructionSteps: stepsRes.error
+        : mediaRes.error
+          ? []
+          : ((mediaRes.data ?? []) as InstructionMediaRow[]),
+      instructionSteps: setsRes.error
         ? defaultCmsBundle().instructionSteps
-        : ((stepsRes.data ?? []) as InstructionStepRow[]),
+        : stepsRes.error
+          ? []
+          : ((stepsRes.data ?? []) as InstructionStepRow[]),
       galleryItems: galleryRes.error
         ? defaultCmsBundle().galleryItems
         : ((galleryRes.data ?? []) as GalleryItemRow[]).filter((item) => item.is_visible),
@@ -120,6 +127,33 @@ export function revalidateCms() {
   revalidatePath("/products/tags");
   revalidatePath("/profile");
   revalidatePath("/faqs");
+}
+
+/** Return JSON after a successful write, or a visible error if cache busting fails. */
+export function jsonAfterCmsWrite(body: Record<string, unknown>) {
+  try {
+    revalidateCms();
+    return NextResponse.json(body);
+  } catch {
+    return NextResponse.json(
+      { error: "Saved, but the live site could not be refreshed. Try Save again." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function bumpInstructionSet(
+  supabase: {
+    from: (table: string) => {
+      update: (values: Record<string, unknown>) => {
+        eq: (column: string, value: string) => PromiseLike<unknown>;
+      };
+    };
+  },
+  id: string | null | undefined,
+) {
+  if (!id) return;
+  await supabase.from("instruction_sets").update({ updated_at: new Date().toISOString() }).eq("id", id);
 }
 
 export function t(bundle: CmsBundle, key: string, fallback = "") {

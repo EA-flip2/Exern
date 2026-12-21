@@ -15,10 +15,18 @@ import { plainAdminError } from "@/components/admin/admin-api";
 
 export type ItemSaveState = "saved" | "unsaved" | "saving" | "failed";
 
+export type AdminLiveCheck = {
+  kind: "instruction";
+  id: string;
+  expect?: "visible" | "absent";
+  title?: string;
+};
+
 export type AdminSavedEvent = {
   label: string;
   viewHref?: string;
   undo?: () => void | Promise<void>;
+  liveCheck?: AdminLiveCheck;
 };
 
 type Toast = {
@@ -170,8 +178,16 @@ export function AdminFeedbackProvider({
       );
       afterSave.current?.();
       try {
-        const res = await fetch("/api/admin/live", { cache: "no-store" });
-        const payload = (await res.json().catch(() => ({}))) as { live?: boolean };
+        const params = new URLSearchParams();
+        if (event.liveCheck) {
+          params.set("kind", event.liveCheck.kind);
+          params.set("id", event.liveCheck.id);
+          params.set("expect", event.liveCheck.expect ?? "visible");
+          if (event.liveCheck.title) params.set("title", event.liveCheck.title);
+        }
+        const query = params.toString();
+        const res = await fetch(query ? `/api/admin/live?${query}` : "/api/admin/live", { cache: "no-store" });
+        const payload = (await res.json().catch(() => ({}))) as { live?: boolean; reason?: string };
         const live = res.ok && payload.live !== false;
         setToasts((prev) =>
           prev.map((item) =>
@@ -180,8 +196,10 @@ export function AdminFeedbackProvider({
                   ...item,
                   live: live ? "live" : "pending",
                   detail: live
-                    ? "Live on the website now."
-                    : "Saved, but the site may take a minute to update.",
+                    ? "Live on the website"
+                    : payload.reason
+                      ? `Saved, but not showing on the website yet. ${payload.reason}`
+                      : "Saved, but not showing on the website yet",
                   tone: live ? "success" : "info",
                 }
               : item,
@@ -194,7 +212,7 @@ export function AdminFeedbackProvider({
               ? {
                   ...item,
                   live: "pending",
-                  detail: "Saved, but the site may take a minute to update.",
+                  detail: "Saved, but not showing on the website yet",
                   tone: "info",
                 }
               : item,
@@ -277,7 +295,7 @@ export function AdminFeedbackProvider({
               <p className="admin-toast-meta">
                 {toast.time}
                 {toast.live === "live" ? " · Live on the website" : null}
-                {toast.live === "pending" ? " · Waiting for the site" : null}
+                {toast.live === "pending" ? " · Saved, but not showing on the website yet" : null}
               </p>
               <div className="admin-toast-actions">
                 {toast.viewHref ? (
@@ -415,7 +433,7 @@ export function LiveBadge({ state }: { state: "live" | "pending" | "idle" }) {
       <span className="admin-status-icon" aria-hidden="true">
         ●
       </span>
-      Saved, but the site may take a minute to update
+      Saved, but not showing on the website yet
     </span>
   );
 }
