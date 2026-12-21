@@ -136,6 +136,8 @@ export function WhyCarousel({
     webp: string;
     mobile?: string;
     desktop?: string;
+    textColor?: "white" | "dark";
+    shade?: number;
   }>;
 }) {
   const [index, setIndex] = useState(0);
@@ -206,8 +208,14 @@ export function WhyCarousel({
             decoding="async"
           />
         </picture>
-        <div className="why-shade" />
-        <div className="why-copy">
+        <div
+          className={slide.textColor === "dark" ? "why-copy is-dark-text" : "why-copy"}
+          style={
+            typeof slide.shade === "number"
+              ? ({ "--why-glass-extra": String(Math.min(0.4, Math.max(0, slide.shade / 100))) } as React.CSSProperties)
+              : undefined
+          }
+        >
           <div className="why-icon" aria-hidden="true">
             <WhyIcon id={slide.id as WhyId} />
           </div>
