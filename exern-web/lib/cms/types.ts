@@ -1,0 +1,85 @@
+export type SiteTextRow = {
+  key: string;
+  group_key: string;
+  label: string;
+  value: string;
+  kind: "text" | "longtext" | "url";
+};
+
+export type SiteImageRow = {
+  id: string;
+  slot_key: string;
+  group_key: string;
+  device: "desktop" | "mobile" | "shared";
+  storage_path: string;
+  alt: string;
+  sort_order: number;
+  updated_at?: string;
+};
+
+export type SlideRow = {
+  id: string;
+  sort_order: number;
+  headline: string;
+  highlight_text: string;
+  body: string;
+  icon: string;
+};
+
+export type EventRow = {
+  id: string;
+  title: string;
+  date_label: string;
+  location: string;
+  summary: string;
+  description: string;
+  details: string;
+  cover_path: string | null;
+  sort_order: number;
+  is_published: boolean;
+  updated_at?: string;
+};
+
+export type EventImageRow = {
+  id: string;
+  event_id: string;
+  storage_path: string;
+  sort_order: number;
+};
+
+export type FaqRow = {
+  id: string;
+  question: string;
+  answer: string;
+  sort_order: number;
+  is_published: boolean;
+};
+
+export type SocialRow = {
+  id: string;
+  platform: string;
+  url: string;
+  sort_order: number;
+  is_visible: boolean;
+};
+
+export type PartnerRow = {
+  id: string;
+  name: string;
+  url: string;
+  logo_path: string | null;
+  sort_order: number;
+  is_visible: boolean;
+};
+
+export type CmsBundle = {
+  text: Record<string, string>;
+  textRows: SiteTextRow[];
+  images: SiteImageRow[];
+  slides: SlideRow[];
+  events: EventRow[];
+  eventImages: EventImageRow[];
+  faqs: FaqRow[];
+  social: SocialRow[];
+  partners: PartnerRow[];
+};

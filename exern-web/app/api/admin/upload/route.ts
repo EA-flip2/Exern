@@ -1,0 +1,235 @@
+import { NextResponse } from "next/server";
+import { adminGuard } from "@/lib/cms/api-auth";
+import { revalidateCms } from "@/lib/cms/content";
+import {
+  detectImageKind,
+  prepareUploadBuffer,
+  storageObjectPath,
+} from "@/lib/cms/upload-media";
+
+const SLOT_MIN: Record<string, { width: number; height: number }> = {
+  "hero.background": { width: 1200, height: 800 },
+  "why.slide.1": { width: 1200, height: 800 },
+  "why.slide.2": { width: 1200, height: 800 },
+  "why.slide.3": { width: 1200, height: 800 },
+  "why.slide.4": { width: 1200, height: 800 },
+  "products.cards.tile": { width: 800, height: 800 },
+  "products.tags.tile": { width: 800, height: 800 },
+  "products.cards.gold": { width: 800, height: 500 },
+  "products.cards.navy": { width: 800, height: 500 },
+  "products.cards.silver": { width: 800, height: 500 },
+  "products.tags.carousel": { width: 800, height: 800 },
+  "branding.logo": { width: 400, height: 80 },
+};
+
+export async function POST(request: Request) {
+  const { response, auth } = await adminGuard();
+  if (response || !auth) return response!;
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "Invalid form data." }, { status: 400 });
+  }
+
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "Missing file." }, { status: 400 });
+  }
+
+  const purpose = String(form.get("purpose") ?? "site_image");
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const kind = detectImageKind(buffer);
+  const slot_key = String(form.get("slot_key") ?? "");
+  const mins = SLOT_MIN[slot_key];
+  const allowIco = purpose === "site_image" && slot_key === "branding.favicon";
+
+  let prepared;
+  try {
+    prepared = await prepareUploadBuffer(buffer, kind, {
+      minWidth: mins?.width,
+      minHeight: mins?.height,
+      allowIco,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not process file.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+
+  const folder = String(form.get("folder") ?? "uploads");
+  const storage_path = storageObjectPath(folder, prepared.extension);
+  const supabase = auth.supabase;
+
+  const { error: uploadError } = await supabase.storage
+    .from("site-media")
+    .upload(storage_path, prepared.body, {
+      contentType: prepared.contentType,
+      upsert: false,
+    });
+  if (uploadError) {
+    return NextResponse.json(
+      { error: uploadError.message || "Could not store the file." },
+      { status: 500 },
+    );
+  }
+
+  async function rollbackUpload() {
+    await supabase.storage.from("site-media").remove([storage_path]);
+  }
+
+  const alt = String(form.get("alt") ?? "").trim();
+  const imageId = form.get("image_id") ? String(form.get("image_id")) : null;
+  const warning = prepared.warning;
+
+  if (purpose === "site_image") {
+    const group_key = String(form.get("group_key") ?? "");
+    const device = String(form.get("device") ?? "shared") as "desktop" | "mobile" | "shared";
+    const sort_order = Number(form.get("sort_order") ?? 0);
+
+    if (!slot_key || !group_key) {
+      await rollbackUpload();
+      return NextResponse.json({ error: "Missing slot metadata." }, { status: 400 });
+    }
+
+    if (imageId) {
+      const { data: existing } = await supabase
+        .from("site_images")
+        .select("storage_path")
+        .eq("id", imageId)
+        .maybeSingle();
+
+      const { data, error } = await supabase
+        .from("site_images")
+        .update({ storage_path, alt: alt || undefined, updated_at: new Date().toISOString() })
+        .eq("id", imageId)
+        .select("*")
+        .single();
+
+      if (error) {
+        await rollbackUpload();
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      if (existing?.storage_path && existing.storage_path !== storage_path) {
+        await supabase.storage.from("site-media").remove([existing.storage_path]);
+      }
+      revalidateCms();
+      return NextResponse.json({ image: data, storage_path, warning });
+    }
+
+    const { data, error } = await supabase
+      .from("site_images")
+      .insert({
+        slot_key,
+        group_key,
+        device,
+        storage_path,
+        alt,
+        sort_order,
+      })
+      .select("*")
+      .single();
+
+    if (error) {
+      await rollbackUpload();
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    revalidateCms();
+    return NextResponse.json({ image: data, storage_path, warning });
+  }
+
+  if (purpose === "event_cover") {
+    const event_id = String(form.get("event_id") ?? "");
+    if (!event_id) {
+      await rollbackUpload();
+      return NextResponse.json({ error: "Missing event_id." }, { status: 400 });
+    }
+
+    const { data: existing } = await supabase
+      .from("events")
+      .select("cover_path")
+      .eq("id", event_id)
+      .maybeSingle();
+
+    const { data, error } = await supabase
+      .from("events")
+      .update({ cover_path: storage_path, updated_at: new Date().toISOString() })
+      .eq("id", event_id)
+      .select("*")
+      .single();
+
+    if (error) {
+      await rollbackUpload();
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (existing?.cover_path && existing.cover_path !== storage_path) {
+      await supabase.storage.from("site-media").remove([existing.cover_path]);
+    }
+    revalidateCms();
+    return NextResponse.json({ event: data, storage_path, warning });
+  }
+
+  if (purpose === "event_image") {
+    const event_id = String(form.get("event_id") ?? "");
+    if (!event_id) {
+      await rollbackUpload();
+      return NextResponse.json({ error: "Missing event_id." }, { status: 400 });
+    }
+
+    const { data: maxRow } = await supabase
+      .from("event_images")
+      .select("sort_order")
+      .eq("event_id", event_id)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const sort_order = (maxRow?.sort_order ?? -1) + 1;
+    const { data, error } = await supabase
+      .from("event_images")
+      .insert({ event_id, storage_path, sort_order })
+      .select("*")
+      .single();
+
+    if (error) {
+      await rollbackUpload();
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    revalidateCms();
+    return NextResponse.json({ event_image: data, storage_path, warning });
+  }
+
+  if (purpose === "partner_logo") {
+    const partner_id = String(form.get("partner_id") ?? "");
+    if (!partner_id) {
+      await rollbackUpload();
+      return NextResponse.json({ error: "Missing partner_id." }, { status: 400 });
+    }
+
+    const { data: existing } = await supabase
+      .from("partners")
+      .select("logo_path")
+      .eq("id", partner_id)
+      .maybeSingle();
+
+    const { data, error } = await supabase
+      .from("partners")
+      .update({ logo_path: storage_path })
+      .eq("id", partner_id)
+      .select("*")
+      .single();
+
+    if (error) {
+      await rollbackUpload();
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (existing?.logo_path && existing.logo_path !== storage_path) {
+      await supabase.storage.from("site-media").remove([existing.logo_path]);
+    }
+    revalidateCms();
+    return NextResponse.json({ partner: data, storage_path, warning });
+  }
+
+  await rollbackUpload();
+  return NextResponse.json({ error: "Unknown purpose." }, { status: 400 });
+}

@@ -1,0 +1,10 @@
+{
+  "name": "exern",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev --prefix exern-web",
+    "build": "npm run build --prefix exern-web",
+    "start": "npm run start --prefix exern-web",
+    "lint": "npm run lint --prefix exern-web"
+  }
+}
