@@ -1,32 +1,25 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { EnquireButton } from "@/components/enquire";
-import { getCmsBundle, t } from "@/lib/cms/content";
+import { Suspense } from "react";
+import { ProfileApp } from "@/components/profile/profile-app";
+import "./profile.css";
 
 export const metadata: Metadata = {
-  title: "Profile",
-  description: "Exern Group profiles are coming soon.",
+  title: {
+    absolute: "Create your digital business card | Exern",
+  },
+  description: "Create your digital business card | Exern",
 };
 
-export default async function ProfilePage() {
-  const bundle = await getCmsBundle();
+export default function ProfilePage() {
   return (
-    <main id="main" className="profile">
-      <p className="kicker">{t(bundle, "site.name", "Exern Group")}</p>
-      <h1>{t(bundle, "profile.title", "Profile")}</h1>
-      <p className="lede-dark">
-        {t(
-          bundle,
-          "profile.body",
-          "A public profile page is on the way. Enquire and we will help you set one up.",
-        )}
-      </p>
-      <div className="hero-actions">
-        <Link className="btn btn-line" href="/">
-          Back to Home
-        </Link>
-        <EnquireButton />
-      </div>
-    </main>
+    <Suspense
+      fallback={
+        <main id="main" className="builder">
+          <p className="note">Loading your card builder...</p>
+        </main>
+      }
+    >
+      <ProfileApp />
+    </Suspense>
   );
 }
