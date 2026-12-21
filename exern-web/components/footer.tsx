@@ -52,7 +52,7 @@ export function Footer({
     <footer className="footer">
       <div className="wrap footer-grid">
         <Reveal>
-          <FaqList items={faqs} title={faqTitle} />
+          <FaqList items={faqs} title={faqTitle} variant="footer" idPrefix="footer" />
         </Reveal>
         <Reveal>
           <div className="stack">

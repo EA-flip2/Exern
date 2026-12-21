@@ -305,6 +305,7 @@ export function defaultCmsBundle(): CmsBundle {
           "An ExernCard is a smart NFC business card. One tap shares your contact details, portfolio and payment info with the person in front of you.",
         sort_order: 0,
         is_published: true,
+        show_in_footer: true,
       },
       {
         id: "app",
@@ -313,6 +314,7 @@ export function defaultCmsBundle(): CmsBundle {
           "People receiving your card do not need an Exern app. A phone with NFC reads the card and opens your profile in the browser.",
         sort_order: 1,
         is_published: true,
+        show_in_footer: true,
       },
       {
         id: "phones",
@@ -321,6 +323,7 @@ export function defaultCmsBundle(): CmsBundle {
           "It works with most modern smartphones that have NFC, including recent iPhones and Android phones. Phones without NFC cannot read the card.",
         sort_order: 2,
         is_published: true,
+        show_in_footer: true,
       },
       {
         id: "update",
@@ -329,6 +332,7 @@ export function defaultCmsBundle(): CmsBundle {
           "Yes. You manage your professional or personal profile in one place and change it anytime, without reprinting the card.",
         sort_order: 3,
         is_published: true,
+        show_in_footer: true,
       },
       {
         id: "timing",

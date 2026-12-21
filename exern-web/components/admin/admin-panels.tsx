@@ -5,6 +5,7 @@ import type { AdminCmsData } from "@/lib/cms/admin-bundle";
 import type { EventRow, SiteImageRow, SiteTextRow } from "@/lib/cms/types";
 import { mediaPublicUrl } from "@/lib/supabase/env";
 import { adminForm, adminJson } from "@/components/admin/admin-api";
+import { QuestionsPanel } from "@/components/admin/questions-panel";
 
 export type AdminTab =
   | "hero"
@@ -12,6 +13,7 @@ export type AdminTab =
   | "why"
   | "events"
   | "footer"
+  | "questions"
   | "branding"
   | "text";
 
@@ -921,6 +923,27 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
                 }
               />
             </label>
+            <label className="field admin-inline-check">
+              <input
+                type="checkbox"
+                checked={Boolean(faq.show_in_footer)}
+                onChange={(e) =>
+                  void adminJson("/api/admin/faqs", {
+                    method: "PATCH",
+                    json: { faq: { id: faq.id, show_in_footer: e.target.checked } },
+                  }).then(() => {
+                    setData((prev) => ({
+                      ...prev,
+                      faqs: prev.faqs.map((item) =>
+                        item.id === faq.id ? { ...item, show_in_footer: e.target.checked } : item,
+                      ),
+                    }));
+                    onSaved();
+                  })
+                }
+              />
+              <span>Show in footer</span>
+            </label>
             <div className="admin-inline-actions">
               <button
                 type="button"
@@ -954,6 +977,7 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
               >
                 Delete
               </button>
+              <span>Order</span>
               <button
                 type="button"
                 className="btn btn-line btn-small"
@@ -1263,6 +1287,10 @@ export function AdminPanels({ tab, device, data, setData, onSaved }: PanelProps)
 
   if (tab === "footer") {
     return <FooterPanel data={data} setData={setData} onSaved={onSaved} />;
+  }
+
+  if (tab === "questions") {
+    return <QuestionsPanel data={data} setData={setData} onSaved={onSaved} />;
   }
 
   if (tab === "branding") {

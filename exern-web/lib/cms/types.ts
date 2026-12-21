@@ -53,6 +53,23 @@ export type FaqRow = {
   answer: string;
   sort_order: number;
   is_published: boolean;
+  show_in_footer?: boolean;
+};
+
+export type FaqQuestionStatus = "new" | "answered" | "published" | "archived";
+
+export type FaqQuestionRow = {
+  id: string;
+  public_token: string;
+  question: string;
+  name: string | null;
+  contact: string | null;
+  contact_type: "email" | "phone" | null;
+  consent: boolean;
+  status: FaqQuestionStatus;
+  answer: string | null;
+  answered_at: string | null;
+  created_at: string;
 };
 
 export type SocialRow = {

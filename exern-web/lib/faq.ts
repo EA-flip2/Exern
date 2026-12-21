@@ -4,6 +4,9 @@ export type FaqItem = {
   answer: string;
 };
 
+/** How many flagged FAQs the footer preview shows. */
+export const FOOTER_FAQ_LIMIT = 4;
+
 /** Edit these questions and answers freely. Only one item is open at a time. */
 export const faq: FaqItem[] = [
   {

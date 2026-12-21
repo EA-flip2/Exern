@@ -46,7 +46,13 @@ export async function PATCH(request: Request) {
 
   let body: {
     action?: "update" | "reorder" | "publish";
-    faq?: { id: string; question?: string; answer?: string; is_published?: boolean };
+    faq?: {
+      id: string;
+      question?: string;
+      answer?: string;
+      is_published?: boolean;
+      show_in_footer?: boolean;
+    };
     order?: string[];
     id?: string;
     is_published?: boolean;
@@ -80,8 +86,12 @@ export async function PATCH(request: Request) {
 
   const faq = body.faq;
   if (!faq?.id) return NextResponse.json({ error: "Missing FAQ." }, { status: 400 });
-  const { id, ...fields } = faq;
-  const { error } = await supabase.from("faqs").update(fields).eq("id", id);
+  const fields: { question?: string; answer?: string; is_published?: boolean; show_in_footer?: boolean } = {};
+  if (typeof faq.question === "string") fields.question = faq.question.trim().slice(0, 300);
+  if (typeof faq.answer === "string") fields.answer = faq.answer.trim().slice(0, 4000);
+  if (typeof faq.is_published === "boolean") fields.is_published = faq.is_published;
+  if (typeof faq.show_in_footer === "boolean") fields.show_in_footer = faq.show_in_footer;
+  const { error } = await supabase.from("faqs").update(fields).eq("id", faq.id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   revalidateCms();

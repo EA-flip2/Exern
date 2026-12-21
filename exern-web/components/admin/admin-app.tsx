@@ -12,6 +12,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: "why", label: "Why Exern" },
   { id: "events", label: "Events" },
   { id: "footer", label: "Footer and Contact" },
+  { id: "questions", label: "Questions" },
   { id: "branding", label: "Branding" },
   { id: "text", label: "Site Text" },
 ];
@@ -80,6 +81,8 @@ export function AdminApp({
     };
   }, [signOut]);
 
+  const newQuestions = data.questions.filter((item) => item.status === "new").length;
+
   const deviceNote =
     device === "desktop"
       ? "Editing images for: Desktop website (screens wider than 768px)"
@@ -134,7 +137,7 @@ export function AdminApp({
         <select value={tab} onChange={(event) => setTab(event.target.value as AdminTab)}>
           {TABS.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.label}
+              {item.id === "questions" ? `Questions (${newQuestions})` : item.label}
             </option>
           ))}
         </select>
@@ -149,7 +152,7 @@ export function AdminApp({
               aria-current={tab === item.id ? "page" : undefined}
               onClick={() => setTab(item.id)}
             >
-              {item.label}
+              {item.id === "questions" ? `Questions (${newQuestions})` : item.label}
             </button>
           ))}
           <button type="button" onClick={() => setPreviewOpen((open) => !open)}>

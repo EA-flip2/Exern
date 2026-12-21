@@ -1,6 +1,7 @@
 import type {
   EventImageRow,
   EventRow,
+  FaqQuestionRow,
   FaqRow,
   PartnerRow,
   SiteImageRow,
@@ -19,6 +20,7 @@ export type AdminCmsData = {
   faqs: FaqRow[];
   social: SocialRow[];
   partners: PartnerRow[];
+  questions: FaqQuestionRow[];
 };
 
 export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
@@ -32,6 +34,7 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     faqsRes,
     socialRes,
     partnersRes,
+    questionsRes,
   ] = await Promise.all([
     supabase.from("site_text").select("*").order("key"),
     supabase.from("site_images").select("*").order("sort_order"),
@@ -41,6 +44,12 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     supabase.from("faqs").select("*").order("sort_order"),
     supabase.from("social_links").select("*").order("sort_order"),
     supabase.from("partners").select("*").order("sort_order"),
+    supabase
+      .from("faq_questions")
+      .select(
+        "id, public_token, question, name, contact, contact_type, consent, status, answer, answered_at, created_at",
+      )
+      .order("created_at", { ascending: false }),
   ]);
 
   if (
@@ -66,5 +75,6 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     faqs: (faqsRes.data ?? []) as FaqRow[],
     social: (socialRes.data ?? []) as SocialRow[],
     partners: (partnersRes.data ?? []) as PartnerRow[],
+    questions: questionsRes.error ? [] : ((questionsRes.data ?? []) as FaqQuestionRow[]),
   };
 }

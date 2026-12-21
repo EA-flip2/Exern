@@ -95,6 +95,7 @@ export function revalidateCms() {
   revalidatePath("/products/cards");
   revalidatePath("/products/tags");
   revalidatePath("/profile");
+  revalidatePath("/faqs");
 }
 
 export function t(bundle: CmsBundle, key: string, fallback = "") {

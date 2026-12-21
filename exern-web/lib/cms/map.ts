@@ -1,3 +1,4 @@
+import { FOOTER_FAQ_LIMIT } from "@/lib/faq";
 import type { CmsBundle } from "@/lib/cms/types";
 import { imageFor, imagesFor, pictureSources, srcOf, t } from "@/lib/cms/content";
 import type { ExernEvent } from "@/lib/events";
@@ -126,6 +127,16 @@ export function mapEvents(bundle: CmsBundle): ExernEvent[] {
 
 export function mapFaqs(bundle: CmsBundle) {
   return bundle.faqs.map((item) => ({
+    id: item.id,
+    question: item.question,
+    answer: item.answer,
+  }));
+}
+
+export function mapFooterFaqs(bundle: CmsBundle) {
+  const flagged = bundle.faqs.filter((item) => item.show_in_footer);
+  const source = flagged.length > 0 ? flagged : bundle.faqs;
+  return source.slice(0, FOOTER_FAQ_LIMIT).map((item) => ({
     id: item.id,
     question: item.question,
     answer: item.answer,

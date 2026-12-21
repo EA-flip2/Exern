@@ -10,7 +10,11 @@ Copy `.env.example` to `.env.local` and fill:
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Browser and server Supabase client |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public reads and signed-in admin session |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only seeding / privileged scripts (never expose to the browser) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only seeding, visitor questions, and privileged scripts (never expose to the browser) |
+| `RESEND_API_KEY` | Optional. Sends question alerts and replies. Skipped when empty |
+| `RESEND_FROM_EMAIL` | Optional. From address for those emails |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional. Shows the Turnstile widget when set |
+| `TURNSTILE_SECRET_KEY` | Optional. Checks the Turnstile token on the server |
 
 ## Database migrations
 
@@ -64,6 +68,16 @@ Admins upload through `/api/admin/upload`. The route:
 - updates `site_images`, `events`, `event_images`, or `partners`
 - rolls back the storage object if the database write fails
 - revalidates the public CMS cache
+
+## Visitor questions
+
+Published FAQs live in `faqs`. The footer shows up to 4 rows with `show_in_footer` turned on (the first four by order, until an admin changes it). The limit is `FOOTER_FAQ_LIMIT` in `lib/faq.ts`.
+
+Visitors can ask a question at `/faqs`. The server route checks a honeypot field, rejects submits faster than 3 seconds, and allows 5 questions per IP each hour. Each question gets a private link at `/faqs/question/[token]`. That page shows only that question. The public cannot read `faq_questions` directly.
+
+Replies are sent by email only when both `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are set. Without them, replies are still saved and shown on the private link, and no email is sent. A new question can also notify support@exerngroup.com when those same keys are set.
+
+Optional spam check: set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to require Cloudflare Turnstile. Leave both empty to skip it.
 
 ## Development
 

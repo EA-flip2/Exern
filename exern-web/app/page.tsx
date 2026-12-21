@@ -1,17 +1,13 @@
 import { Events } from "@/components/events";
-import { Footer } from "@/components/footer";
 import { Hero } from "@/components/hero";
+import { SiteFooter } from "@/components/site-footer";
 import { HomeTabs } from "@/components/home-tabs";
 import { getCmsBundle, t } from "@/lib/cms/content";
 import {
   mapEvents,
-  mapFaqs,
   mapHero,
-  mapLogo,
-  mapPartners,
   mapProductEntries,
   mapSite,
-  mapSocial,
   mapWhy,
 } from "@/lib/cms/map";
 
@@ -19,7 +15,6 @@ export default async function HomePage() {
   const bundle = await getCmsBundle();
   const copy = mapSite(bundle);
   const hero = mapHero(bundle);
-  const logo = mapLogo(bundle);
 
   return (
     <>
@@ -55,25 +50,7 @@ export default async function HomePage() {
           viewLabel={copy.eventsView}
         />
       </main>
-      <Footer
-        faqs={mapFaqs(bundle)}
-        faqTitle={copy.faqTitle}
-        partnerList={mapPartners(bundle)}
-        partnersTitle={copy.partnersTitle}
-        links={mapSocial(bundle)}
-        phone={copy.phone}
-        phoneTel={copy.phoneTel}
-        email={copy.email}
-        location={copy.location}
-        tagline={copy.tagline}
-        rights={copy.legalRights}
-        contactTitle={copy.contactTitle}
-        enquire={copy.enquire}
-        logoSrc={logo.src}
-        logoAlt={logo.alt}
-        homeLabel={t(bundle, "nav.home", "Home")}
-        profileLabel={t(bundle, "nav.profile", "Profile")}
-      />
+      <SiteFooter />
     </>
   );
 }
