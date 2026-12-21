@@ -79,6 +79,16 @@ Replies are sent by email only when both `RESEND_API_KEY` and `RESEND_FROM_EMAIL
 
 Optional spam check: set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to require Cloudflare Turnstile. Leave both empty to skip it.
 
+## Instructions (See It in Action)
+
+The homepage tab is driven by `instruction_sets`, `instruction_media`, and `instruction_steps`. Edit them in **/admin → Instructions (See It in Action)**. A longer walkthrough is in `docs/ADMIN_GUIDE.txt` and at `/admin/help`.
+
+- Images: JPG / PNG / WebP, 10 MB
+- Video files: MP4 / WebM, 50 MB (storage bucket limit)
+- Video links: YouTube or Vimeo (embedded with youtube-nocookie / player.vimeo.com)
+- You can set a thumbnail on every video
+- Public visitors only see published sets
+
 ## Development
 
 ```bash

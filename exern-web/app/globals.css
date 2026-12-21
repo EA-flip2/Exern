@@ -1177,11 +1177,13 @@ button.shot {
   border-radius: 24px;
 }
 
-.player video {
+.player video,
+.player iframe {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border: 0;
 }
 
 .play {
@@ -1245,6 +1247,108 @@ button.shot {
 .steps p {
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+.step-num,
+.step-bullet {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--ink);
+  font-weight: 700;
+  background: rgba(28, 184, 97, 0.86);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.step-bullet {
+  width: 0.85rem;
+  height: 0.85rem;
+  margin: 0.4rem 0 0.85rem;
+}
+
+.set-switch {
+  display: flex;
+  gap: 0.35rem;
+  width: 100%;
+  max-width: 960px;
+  overflow-x: auto;
+  padding: 0.15rem;
+  scrollbar-width: thin;
+}
+
+.set-switch-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  color: #243049;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--glass-light);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  box-shadow: var(--glass-inset);
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+}
+
+.set-switch-btn[aria-selected="true"] {
+  color: var(--ink);
+  background: rgba(28, 184, 97, 0.86);
+}
+
+.action-subtitle {
+  max-width: 40rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.action-media {
+  display: grid;
+  gap: 0.75rem;
+  width: min(960px, 100%);
+}
+
+.action-slide {
+  position: absolute;
+  inset: 0;
+}
+
+.action-slide[hidden] {
+  display: none;
+}
+
+.action-slide-hit {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.action-slide-hit img,
+.player iframe {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+}
+
+.action-caption {
+  color: var(--muted);
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+.action-media-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .events {

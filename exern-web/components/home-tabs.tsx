@@ -4,6 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { ActionDemo } from "@/components/action-demo";
 import { ProductGrid } from "@/components/product-grid";
 import { WhyCarousel } from "@/components/why-carousel";
+import type { PublicInstructionSet } from "@/lib/instructions";
 
 const tabIds = [
   { id: "products", label: "Our Products" },
@@ -28,15 +29,13 @@ export function HomeTabs({
   products,
   viewAll,
   why,
-  steps,
-  videoNote,
+  instructionSets,
 }: {
   labels?: Partial<Record<TabId, string>>;
   products?: Parameters<typeof ProductGrid>[0]["entries"];
   viewAll?: string;
   why?: Parameters<typeof WhyCarousel>[0]["slides"];
-  steps?: string[];
-  videoNote?: string;
+  instructionSets?: PublicInstructionSet[];
 }) {
   const tabs = tabIds.map((tab) => ({ ...tab, label: labels?.[tab.id] ?? tab.label }));
   const [active, setActive] = useState<TabId>("products");
@@ -121,7 +120,7 @@ export function HomeTabs({
         >
           {visible === "products" ? <ProductGrid entries={products} viewAll={viewAll} /> : null}
           {visible === "why" ? <WhyCarousel slides={why} /> : null}
-          {visible === "action" ? <ActionDemo steps={steps} videoNote={videoNote} /> : null}
+          {visible === "action" ? <ActionDemo sets={instructionSets} /> : null}
         </div>
       </div>
     </section>

@@ -1,66 +1,62 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { EnquireButton } from "@/components/enquire";
-import { PlayIcon, StepIcon } from "@/components/icons";
-import { site } from "@/lib/site";
+import { InstructionMedia } from "@/components/instruction-media";
+import type { PublicInstructionSet } from "@/lib/instructions";
 
-const defaultSteps = [
-  "1. Tap your card on a phone",
-  "2. Your profile opens instantly",
-  "3. Save or connect with one touch",
-];
+export function ActionDemo({ sets = [] }: { sets?: PublicInstructionSet[] }) {
+  const published = sets.filter((set) => set.media.length || set.steps.length || set.title);
+  const [activeId, setActiveId] = useState(published[0]?.id ?? "");
+  const current = published.find((set) => set.id === activeId) ?? published[0];
+  if (!current) {
+    return (
+      <div className="stack-lg action">
+        <div className="center">
+          <EnquireButton />
+        </div>
+      </div>
+    );
+  }
 
-const defaultNote =
-  "Video coming soon. Add the file at public/videos/how-to.mp4, then set videoReady to true in lib/site.ts.";
-
-export function ActionDemo({
-  steps = defaultSteps,
-  videoNote = defaultNote,
-}: {
-  steps?: string[];
-  videoNote?: string;
-}) {
-  const [notice, setNotice] = useState(false);
+  const many = published.length > 1;
 
   return (
     <div className="stack-lg action">
-      <div className="player">
-        {site.videoReady ? (
-          <video controls playsInline preload="metadata" poster={site.videoPoster}>
-            <source src={site.videoSrc} type="video/mp4" />
-          </video>
-        ) : (
-          <>
-            <Image
-              src={site.videoPoster}
-              alt="Gold ExernCard held against a jacket, used as the video poster"
-              fill
-              sizes="(max-width: 960px) 100vw, 960px"
-            />
-            <button type="button" className="play" onClick={() => setNotice(true)}>
-              <span className="sr-only">Play how to use an ExernCard</span>
-              <PlayIcon />
+      {many ? (
+        <div className="set-switch" role="tablist" aria-label="Instruction sets">
+          {published.map((set) => (
+            <button
+              key={set.id}
+              type="button"
+              role="tab"
+              className="set-switch-btn"
+              aria-selected={set.id === current.id}
+              onClick={() => setActiveId(set.id)}
+            >
+              {set.title || "Untitled set"}
             </button>
-            {notice ? (
-              <p className="video-note" role="status">
-                {videoNote}
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
-      <ol className="steps">
-        {steps.map((step, index) => (
-          <li key={step}>
-            <span className="step-icon" aria-hidden="true">
-              <StepIcon index={index} />
-            </span>
-            <p>{step}</p>
-          </li>
-        ))}
-      </ol>
+          ))}
+        </div>
+      ) : null}
+      {many && current.subtitle ? <p className="action-subtitle">{current.subtitle}</p> : null}
+      <InstructionMedia key={current.id} items={current.media} />
+      {current.steps.length ? (
+        <ol className={current.listStyle === "bullets" ? "steps is-bullets" : "steps"}>
+          {current.steps.map((step, index) => (
+            <li key={step.id}>
+              {current.listStyle === "bullets" ? (
+                <span className="step-bullet" aria-hidden="true" />
+              ) : (
+                <span className="step-num" aria-hidden="true">
+                  {index + 1}
+                </span>
+              )}
+              <p>{step.text}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       <div className="center">
         <EnquireButton />
       </div>

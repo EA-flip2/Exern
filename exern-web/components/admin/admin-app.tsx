@@ -13,6 +13,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: "events", label: "Events" },
   { id: "footer", label: "Footer and Contact" },
   { id: "questions", label: "Questions" },
+  { id: "instructions", label: "Instructions (See It in Action)" },
   { id: "branding", label: "Branding" },
   { id: "text", label: "Site Text" },
 ];
@@ -107,6 +108,9 @@ export function AdminApp({
           <h1 className="admin-title">Exern Admin</h1>
           <a className="btn btn-line" href="/" target="_blank" rel="noreferrer">
             Open site
+          </a>
+          <a className="btn btn-line" href="/admin/help">
+            Help
           </a>
           <button type="button" className="btn btn-line" onClick={() => void signOut()}>
             Log out

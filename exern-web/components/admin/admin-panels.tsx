@@ -6,6 +6,7 @@ import type { EventRow, SiteImageRow, SiteTextRow } from "@/lib/cms/types";
 import { mediaPublicUrl } from "@/lib/supabase/env";
 import { adminForm, adminJson } from "@/components/admin/admin-api";
 import { QuestionsPanel } from "@/components/admin/questions-panel";
+import { InstructionsPanel } from "@/components/admin/instructions-panel";
 
 export type AdminTab =
   | "hero"
@@ -14,6 +15,7 @@ export type AdminTab =
   | "events"
   | "footer"
   | "questions"
+  | "instructions"
   | "branding"
   | "text";
 
@@ -1291,6 +1293,10 @@ export function AdminPanels({ tab, device, data, setData, onSaved }: PanelProps)
 
   if (tab === "questions") {
     return <QuestionsPanel data={data} setData={setData} onSaved={onSaved} />;
+  }
+
+  if (tab === "instructions") {
+    return <InstructionsPanel data={data} setData={setData} onSaved={onSaved} />;
   }
 
   if (tab === "branding") {

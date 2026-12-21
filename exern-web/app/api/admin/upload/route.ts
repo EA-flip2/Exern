@@ -6,6 +6,7 @@ import {
   prepareUploadBuffer,
   storageObjectPath,
 } from "@/lib/cms/upload-media";
+import { detectVideoKind, VIDEO_MAX_BYTES } from "@/lib/instructions";
 
 const SLOT_MIN: Record<string, { width: number; height: number }> = {
   "hero.background": { width: 1200, height: 800 },
@@ -40,6 +41,55 @@ export async function POST(request: Request) {
 
   const purpose = String(form.get("purpose") ?? "site_image");
   const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (purpose === "instruction_video") {
+    if (buffer.length > VIDEO_MAX_BYTES) {
+      return NextResponse.json({ error: "Video files must be 50 MB or smaller." }, { status: 400 });
+    }
+    const videoKind = detectVideoKind(buffer);
+    if (!videoKind) {
+      return NextResponse.json({ error: "Use an MP4 or WebM video file." }, { status: 400 });
+    }
+    const set_id = String(form.get("set_id") ?? "");
+    if (!set_id) {
+      return NextResponse.json({ error: "Missing instruction set." }, { status: 400 });
+    }
+    const storage_path = storageObjectPath("instructions", videoKind);
+    const supabase = auth.supabase;
+    const { error: uploadError } = await supabase.storage.from("site-media").upload(storage_path, buffer, {
+      contentType: videoKind === "webm" ? "video/webm" : "video/mp4",
+      upsert: false,
+    });
+    if (uploadError) {
+      return NextResponse.json({ error: uploadError.message || "Could not store the file." }, { status: 500 });
+    }
+    const { data: maxRow } = await supabase
+      .from("instruction_media")
+      .select("sort_order")
+      .eq("set_id", set_id)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const { data, error } = await supabase
+      .from("instruction_media")
+      .insert({
+        set_id,
+        kind: "video",
+        storage_path,
+        alt: String(form.get("alt") ?? "").trim(),
+        caption: String(form.get("caption") ?? "").trim(),
+        sort_order: (maxRow?.sort_order ?? -1) + 1,
+      })
+      .select("*")
+      .single();
+    if (error) {
+      await supabase.storage.from("site-media").remove([storage_path]);
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    revalidateCms();
+    return NextResponse.json({ media: data, storage_path });
+  }
+
   const kind = detectImageKind(buffer);
   const slot_key = String(form.get("slot_key") ?? "");
   const mins = SLOT_MIN[slot_key];
@@ -228,6 +278,68 @@ export async function POST(request: Request) {
     }
     revalidateCms();
     return NextResponse.json({ partner: data, storage_path, warning });
+  }
+
+  if (purpose === "instruction_image" || purpose === "instruction_poster") {
+    const set_id = String(form.get("set_id") ?? "");
+    const media_id = form.get("media_id") ? String(form.get("media_id")) : "";
+    if (purpose === "instruction_image" && !set_id) {
+      await rollbackUpload();
+      return NextResponse.json({ error: "Missing instruction set." }, { status: 400 });
+    }
+    if (purpose === "instruction_poster" && !media_id) {
+      await rollbackUpload();
+      return NextResponse.json({ error: "Missing media item." }, { status: 400 });
+    }
+
+    if (purpose === "instruction_poster") {
+      const { data: existing } = await supabase
+        .from("instruction_media")
+        .select("poster_path")
+        .eq("id", media_id)
+        .maybeSingle();
+      const { data, error } = await supabase
+        .from("instruction_media")
+        .update({ poster_path: storage_path })
+        .eq("id", media_id)
+        .select("*")
+        .single();
+      if (error) {
+        await rollbackUpload();
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      if (existing?.poster_path && existing.poster_path !== storage_path) {
+        await supabase.storage.from("site-media").remove([existing.poster_path]);
+      }
+      revalidateCms();
+      return NextResponse.json({ media: data, storage_path, warning });
+    }
+
+    const { data: maxRow } = await supabase
+      .from("instruction_media")
+      .select("sort_order")
+      .eq("set_id", set_id)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const { data, error } = await supabase
+      .from("instruction_media")
+      .insert({
+        set_id,
+        kind: "image",
+        storage_path,
+        alt: alt,
+        caption: String(form.get("caption") ?? "").trim(),
+        sort_order: (maxRow?.sort_order ?? -1) + 1,
+      })
+      .select("*")
+      .single();
+    if (error) {
+      await rollbackUpload();
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    revalidateCms();
+    return NextResponse.json({ media: data, storage_path, warning });
   }
 
   await rollbackUpload();

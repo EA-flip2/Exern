@@ -3,6 +3,9 @@ import type {
   EventRow,
   FaqQuestionRow,
   FaqRow,
+  InstructionMediaRow,
+  InstructionSetRow,
+  InstructionStepRow,
   PartnerRow,
   SiteImageRow,
   SiteTextRow,
@@ -21,6 +24,9 @@ export type AdminCmsData = {
   social: SocialRow[];
   partners: PartnerRow[];
   questions: FaqQuestionRow[];
+  instructionSets: InstructionSetRow[];
+  instructionMedia: InstructionMediaRow[];
+  instructionSteps: InstructionStepRow[];
 };
 
 export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
@@ -35,6 +41,9 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     socialRes,
     partnersRes,
     questionsRes,
+    setsRes,
+    mediaRes,
+    stepsRes,
   ] = await Promise.all([
     supabase.from("site_text").select("*").order("key"),
     supabase.from("site_images").select("*").order("sort_order"),
@@ -50,6 +59,9 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
         "id, public_token, question, name, contact, contact_type, consent, status, answer, answered_at, created_at",
       )
       .order("created_at", { ascending: false }),
+    supabase.from("instruction_sets").select("*").order("sort_order"),
+    supabase.from("instruction_media").select("*").order("sort_order"),
+    supabase.from("instruction_steps").select("*").order("sort_order"),
   ]);
 
   if (
@@ -76,5 +88,8 @@ export async function fetchAdminCmsData(): Promise<AdminCmsData | null> {
     social: (socialRes.data ?? []) as SocialRow[],
     partners: (partnersRes.data ?? []) as PartnerRow[],
     questions: questionsRes.error ? [] : ((questionsRes.data ?? []) as FaqQuestionRow[]),
+    instructionSets: setsRes.error ? [] : ((setsRes.data ?? []) as InstructionSetRow[]),
+    instructionMedia: mediaRes.error ? [] : ((mediaRes.data ?? []) as InstructionMediaRow[]),
+    instructionSteps: stepsRes.error ? [] : ((stepsRes.data ?? []) as InstructionStepRow[]),
   };
 }

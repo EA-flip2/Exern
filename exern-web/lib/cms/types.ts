@@ -89,6 +89,36 @@ export type PartnerRow = {
   is_visible: boolean;
 };
 
+export type InstructionSetRow = {
+  id: string;
+  title: string;
+  subtitle: string;
+  list_style: "numbered" | "bullets";
+  sort_order: number;
+  is_published: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type InstructionMediaRow = {
+  id: string;
+  set_id: string;
+  kind: "image" | "video" | "video_link";
+  storage_path: string | null;
+  video_url: string | null;
+  poster_path: string | null;
+  alt: string;
+  caption: string;
+  sort_order: number;
+};
+
+export type InstructionStepRow = {
+  id: string;
+  set_id: string;
+  text: string;
+  sort_order: number;
+};
+
 export type CmsBundle = {
   text: Record<string, string>;
   textRows: SiteTextRow[];
@@ -99,4 +129,7 @@ export type CmsBundle = {
   faqs: FaqRow[];
   social: SocialRow[];
   partners: PartnerRow[];
+  instructionSets: InstructionSetRow[];
+  instructionMedia: InstructionMediaRow[];
+  instructionSteps: InstructionStepRow[];
 };

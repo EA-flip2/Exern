@@ -398,5 +398,33 @@ export function defaultCmsBundle(): CmsBundle {
         is_visible: true,
       },
     ],
+    instructionSets: [
+      {
+        id: "how-to",
+        title: "How to use an ExernCard",
+        subtitle: "",
+        list_style: "numbered",
+        sort_order: 0,
+        is_published: true,
+      },
+    ],
+    instructionMedia: [
+      {
+        id: "how-to-poster",
+        set_id: "how-to",
+        kind: "video",
+        storage_path: null,
+        video_url: null,
+        poster_path: "/images/products/card-pocket.jpg",
+        alt: "Gold ExernCard held against a jacket, used as the video poster",
+        caption: "",
+        sort_order: 0,
+      },
+    ],
+    instructionSteps: [
+      { id: "how-to-1", set_id: "how-to", text: "Tap your card on a phone", sort_order: 0 },
+      { id: "how-to-2", set_id: "how-to", text: "Your profile opens instantly", sort_order: 1 },
+      { id: "how-to-3", set_id: "how-to", text: "Save or connect with one touch", sort_order: 2 },
+    ],
   };
 }

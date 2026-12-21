@@ -2,10 +2,11 @@ import { Events } from "@/components/events";
 import { Hero } from "@/components/hero";
 import { SiteFooter } from "@/components/site-footer";
 import { HomeTabs } from "@/components/home-tabs";
-import { getCmsBundle, t } from "@/lib/cms/content";
+import { getCmsBundle } from "@/lib/cms/content";
 import {
   mapEvents,
   mapHero,
+  mapInstructionSets,
   mapProductEntries,
   mapSite,
   mapWhy,
@@ -32,16 +33,7 @@ export default async function HomePage() {
           products={mapProductEntries(bundle)}
           viewAll={copy.products.viewAll}
           why={mapWhy(bundle)}
-          steps={[
-            t(bundle, "action.step1", "1. Tap your card on a phone"),
-            t(bundle, "action.step2", "2. Your profile opens instantly"),
-            t(bundle, "action.step3", "3. Save or connect with one touch"),
-          ]}
-          videoNote={t(
-            bundle,
-            "action.video_note",
-            "Video coming soon. Add the file at public/videos/how-to.mp4, then set videoReady to true in lib/site.ts.",
-          )}
+          instructionSets={mapInstructionSets(bundle)}
         />
         <Events
           items={mapEvents(bundle)}

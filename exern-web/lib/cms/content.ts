@@ -6,6 +6,9 @@ import type {
   EventImageRow,
   EventRow,
   FaqRow,
+  InstructionMediaRow,
+  InstructionSetRow,
+  InstructionStepRow,
   PartnerRow,
   SiteImageRow,
   SiteTextRow,
@@ -34,6 +37,9 @@ export async function getCmsBundle(): Promise<CmsBundle> {
       faqsRes,
       socialRes,
       partnersRes,
+      setsRes,
+      mediaRes,
+      stepsRes,
     ] = await Promise.all([
       supabase.from("site_text").select("*"),
       supabase.from("site_images").select("*").order("sort_order"),
@@ -43,6 +49,9 @@ export async function getCmsBundle(): Promise<CmsBundle> {
       supabase.from("faqs").select("*").order("sort_order"),
       supabase.from("social_links").select("*").order("sort_order"),
       supabase.from("partners").select("*").order("sort_order"),
+      supabase.from("instruction_sets").select("*").order("sort_order"),
+      supabase.from("instruction_media").select("*").order("sort_order"),
+      supabase.from("instruction_steps").select("*").order("sort_order"),
     ]);
 
     if (
@@ -80,6 +89,15 @@ export async function getCmsBundle(): Promise<CmsBundle> {
         (item) => item.is_visible && item.url.startsWith("http"),
       ),
       partners: ((partnersRes.data ?? []) as PartnerRow[]).filter((item) => item.is_visible),
+      instructionSets: setsRes.error
+        ? defaultCmsBundle().instructionSets
+        : ((setsRes.data ?? []) as InstructionSetRow[]).filter((item) => item.is_published),
+      instructionMedia: mediaRes.error
+        ? defaultCmsBundle().instructionMedia
+        : ((mediaRes.data ?? []) as InstructionMediaRow[]),
+      instructionSteps: stepsRes.error
+        ? defaultCmsBundle().instructionSteps
+        : ((stepsRes.data ?? []) as InstructionStepRow[]),
     };
   } catch (error) {
     console.error("CMS unreachable", error);

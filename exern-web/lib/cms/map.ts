@@ -1,5 +1,6 @@
 import { FOOTER_FAQ_LIMIT } from "@/lib/faq";
 import type { CmsBundle } from "@/lib/cms/types";
+import { parseVideoLink, type PublicInstructionSet } from "@/lib/instructions";
 import { imageFor, imagesFor, pictureSources, srcOf, t } from "@/lib/cms/content";
 import type { ExernEvent } from "@/lib/events";
 import type { SocialId, SocialLink } from "@/lib/site";
@@ -217,6 +218,34 @@ export function mapCardSlides(bundle: CmsBundle) {
       enquire: t(bundle, "products.cards.enquire", "Enquire"),
     };
   });
+}
+
+export function mapInstructionSets(bundle: CmsBundle): PublicInstructionSet[] {
+  const sets = bundle.instructionSets ?? [];
+  const media = bundle.instructionMedia ?? [];
+  const steps = bundle.instructionSteps ?? [];
+  return sets.map((set) => ({
+    id: set.id,
+    title: set.title,
+    subtitle: set.subtitle,
+    listStyle: set.list_style,
+    media: media
+      .filter((item) => item.set_id === set.id)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        src: item.storage_path ? srcOf(item.storage_path) : "",
+        poster: item.poster_path ? srcOf(item.poster_path) : "",
+        alt: item.alt,
+        caption: item.caption,
+        embedUrl: item.kind === "video_link" && item.video_url ? parseVideoLink(item.video_url)?.embedUrl ?? "" : "",
+      })),
+    steps: steps
+      .filter((item) => item.set_id === set.id)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((item) => ({ id: item.id, text: item.text })),
+  }));
 }
 
 export function mapTagSlides(bundle: CmsBundle) {

@@ -218,6 +218,41 @@ body:has(.admin-shell)::after {
   gap: 8px;
 }
 
+.admin-inline-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-shell .field select {
+  min-height: 44px;
+  padding: 8px 10px;
+  font: inherit;
+  background: #fff;
+  border: 1px solid #b5b5b5;
+  border-radius: 8px;
+}
+
+.admin-help {
+  max-width: 720px;
+  padding: 24px 16px 48px;
+}
+
+.admin-help h1,
+.admin-help h2 {
+  margin: 0 0 12px;
+}
+
+.admin-help ol,
+.admin-help ul {
+  padding-left: 1.2rem;
+}
+
+.admin-help li {
+  margin: 0.4rem 0;
+}
+
 .admin-preview-launch {
   margin: 0 16px 16px;
 }
