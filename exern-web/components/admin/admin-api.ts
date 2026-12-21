@@ -8,6 +8,29 @@ export class AdminApiError extends Error {
   }
 }
 
+export function plainAdminError(error: unknown) {
+  const message = error instanceof Error ? error.message : "Something went wrong.";
+  if (/larger than 10\s*MB|over 10\s*MB|10MB/i.test(message)) {
+    return "The image could not be uploaded because it is over 10MB. Please choose a smaller file.";
+  }
+  if (/50\s*MB/i.test(message)) {
+    return "The video could not be uploaded because it is over 50MB. Please choose a smaller MP4 or WebM file.";
+  }
+  if (/Unsupported file type/i.test(message)) {
+    return "That file type is not supported. Please use JPG, PNG or WebP (or MP4/WebM for videos).";
+  }
+  if (/Network error/i.test(message)) {
+    return "The network dropped during the upload. Check your connection and try again.";
+  }
+  if (/Not signed in/i.test(message)) {
+    return "Your session ended. Please sign in again, then retry.";
+  }
+  if (/Not authorised/i.test(message)) {
+    return "This account cannot change the site. Sign in with an admin account.";
+  }
+  return message;
+}
+
 export async function adminJson<T>(
   url: string,
   init?: RequestInit & { json?: unknown },

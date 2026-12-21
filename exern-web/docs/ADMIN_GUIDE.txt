@@ -3,6 +3,10 @@ Exern Admin guide
 
 Sign in at /admin. There is no public sign-up. Use Help in the top bar to open this guide in the browser (/admin/help).
 
+Saving and feedback
+-------------------
+Each block shows Saved, Unsaved changes, Saving..., or Failed to save. A message appears after a save (top-centre on a phone, top-right on a wide screen). Errors stay until you close them. Unsaved text opens a Save changes bar at the bottom. Delete and Reset ask you to confirm the item name. Recent activity in the sidebar lists the last 10 changes on this browser.
+
 Instructions (See It in Action)
 -------------------------------
 

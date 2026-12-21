@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { AdminCmsData } from "@/lib/cms/admin-bundle";
 import { AdminPanels, type AdminTab } from "@/components/admin/admin-panels";
+import {
+  AdminFeedbackProvider,
+  RecentActivity,
+  useAdminFeedback,
+  type AdminSavedEvent,
+} from "@/components/admin/admin-feedback";
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: "hero", label: "Hero" },
@@ -40,21 +46,45 @@ export function AdminApp({
   userEmail: string;
 }) {
   const router = useRouter();
+  const onAfterSave = useCallback(() => {
+    router.refresh();
+  }, [router]);
+
+  return (
+    <AdminFeedbackProvider onAfterSave={onAfterSave}>
+      <AdminShell initial={initial} userEmail={userEmail} />
+    </AdminFeedbackProvider>
+  );
+}
+
+function AdminShell({
+  initial,
+  userEmail,
+}: {
+  initial: AdminCmsData;
+  userEmail: string;
+}) {
+  const router = useRouter();
   const wide = useWideAdmin();
+  const feedback = useAdminFeedback();
   const [data, setData] = useState(initial);
   const [tab, setTab] = useState<AdminTab>("hero");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [previewKey, setPreviewKey] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     setData(initial);
   }, [initial]);
 
-  const onSaved = useCallback(() => {
-    setPreviewKey((value) => value + 1);
-    router.refresh();
-  }, [router]);
+  const onSaved = useCallback(
+    (event?: AdminSavedEvent) => {
+      setPreviewKey((value) => value + 1);
+      void feedback.saved(event ?? { label: "Changes saved", viewHref: "/" });
+    },
+    [feedback],
+  );
 
   const signOut = useCallback(async () => {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -89,6 +119,17 @@ export function AdminApp({
       ? "Editing images for: Desktop website (screens wider than 768px)"
       : "Editing images for: Mobile website (screens 768px wide or narrower)";
 
+  async function changeTab(next: AdminTab) {
+    if (next === tab) {
+      setMenuOpen(false);
+      return;
+    }
+    const ok = await feedback.askLeave();
+    if (!ok) return;
+    setTab(next);
+    setMenuOpen(false);
+  }
+
   const preview = (
     <div
       className={
@@ -101,20 +142,49 @@ export function AdminApp({
     </div>
   );
 
+  const nav = (
+    <>
+      {TABS.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          aria-current={tab === item.id ? "page" : undefined}
+          onClick={() => void changeTab(item.id)}
+        >
+          {item.id === "questions" ? `Questions (${newQuestions})` : item.label}
+        </button>
+      ))}
+      <button type="button" onClick={() => setPreviewOpen((open) => !open)}>
+        {previewOpen ? "Hide preview" : "Preview"}
+      </button>
+    </>
+  );
+
   return (
     <div className="admin-layout">
       <header className="admin-top">
         <div className="admin-top-row">
-          <h1 className="admin-title">Exern Admin</h1>
-          <a className="btn btn-line" href="/" target="_blank" rel="noreferrer">
-            Open site
-          </a>
-          <a className="btn btn-line" href="/admin/help">
-            Help
-          </a>
-          <button type="button" className="btn btn-line" onClick={() => void signOut()}>
-            Log out
+          <button
+            type="button"
+            className="btn btn-line admin-menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="admin-sections"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            Menu
           </button>
+          <h1 className="admin-title">Exern Admin</h1>
+          <div className="admin-top-actions">
+            <a className="btn btn-line" href="/" target="_blank" rel="noreferrer">
+              Open site
+            </a>
+            <a className="btn btn-line" href="/admin/help">
+              Help
+            </a>
+            <button type="button" className="btn btn-line" onClick={() => void signOut()}>
+              Log out
+            </button>
+          </div>
         </div>
         <div className="admin-device">
           <div className="admin-device-toggle" role="group" aria-label="Website version to edit">
@@ -138,7 +208,10 @@ export function AdminApp({
 
       <label className="admin-section-select field">
         <span>Section</span>
-        <select value={tab} onChange={(event) => setTab(event.target.value as AdminTab)}>
+        <select
+          value={tab}
+          onChange={(event) => void changeTab(event.target.value as AdminTab)}
+        >
           {TABS.map((item) => (
             <option key={item.id} value={item.id}>
               {item.id === "questions" ? `Questions (${newQuestions})` : item.label}
@@ -147,24 +220,24 @@ export function AdminApp({
         </select>
       </label>
 
-      <div className={previewOpen && wide ? "admin-body is-preview" : "admin-body"}>
-        <nav className="admin-side" aria-label="Admin sections">
-          {TABS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={tab === item.id ? "page" : undefined}
-              onClick={() => setTab(item.id)}
-            >
-              {item.id === "questions" ? `Questions (${newQuestions})` : item.label}
-            </button>
-          ))}
-          <button type="button" onClick={() => setPreviewOpen((open) => !open)}>
-            {previewOpen ? "Hide preview" : "Preview"}
-          </button>
-        </nav>
+      <div
+        className={menuOpen ? "admin-side-backdrop is-open" : "admin-side-backdrop"}
+        onClick={() => setMenuOpen(false)}
+      />
+      <nav
+        id="admin-sections"
+        className={menuOpen ? "admin-side is-open" : "admin-side"}
+        aria-label="Admin sections"
+      >
+        {nav}
+        <RecentActivity items={feedback.activity} />
+      </nav>
 
+      <div className={previewOpen && wide ? "admin-body is-preview" : "admin-body"}>
         <section className="admin-editor" aria-label="Editor">
+          <div className="admin-activity-mobile">
+            <RecentActivity items={feedback.activity} />
+          </div>
           <AdminPanels tab={tab} device={device} data={data} setData={setData} onSaved={onSaved} />
           {!wide ? (
             <button type="button" className="btn btn-primary admin-preview-launch" onClick={() => setPreviewOpen(true)}>

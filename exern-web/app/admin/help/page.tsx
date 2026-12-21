@@ -15,6 +15,15 @@ export default function AdminHelpPage() {
       <h1>Admin help</h1>
       <p>Sign in at /admin. There is no public sign-up.</p>
 
+      <h2>Saving and feedback</h2>
+      <ul>
+        <li>Each block shows Saved, Unsaved changes, Saving..., or Failed to save.</li>
+        <li>A message appears at the top after a save. On a phone it is centred; on a wide screen it is top-right. Errors stay until you close them.</li>
+        <li>If you have unsaved text, a Save changes bar appears at the bottom. Discard throws those edits away.</li>
+        <li>Delete and Reset ask you to confirm the name of the item. Some deletes offer Undo for about 10 seconds.</li>
+        <li>Recent activity in the sidebar lists the last 10 changes on this browser.</li>
+      </ul>
+
       <h2>Instructions (See It in Action)</h2>
       <p>
         The See It in Action tab on the homepage shows instruction sets. A set is a title, optional subtitle, media

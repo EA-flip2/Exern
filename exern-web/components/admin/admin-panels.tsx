@@ -1,10 +1,17 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { AdminCmsData } from "@/lib/cms/admin-bundle";
 import type { EventRow, SiteImageRow, SiteTextRow } from "@/lib/cms/types";
 import { mediaPublicUrl } from "@/lib/supabase/env";
 import { adminForm, adminJson } from "@/components/admin/admin-api";
+import {
+  BusyButton,
+  StatusBadge,
+  useAdminFeedback,
+  type AdminSavedEvent,
+  type ItemSaveState,
+} from "@/components/admin/admin-feedback";
 import { QuestionsPanel } from "@/components/admin/questions-panel";
 import { InstructionsPanel } from "@/components/admin/instructions-panel";
 
@@ -24,7 +31,7 @@ type PanelProps = {
   device: "desktop" | "mobile";
   data: AdminCmsData;
   setData: React.Dispatch<React.SetStateAction<AdminCmsData>>;
-  onSaved: () => void;
+  onSaved: (event?: AdminSavedEvent) => void;
 };
 
 const SLIDE_ICONS = ["impression", "profile", "cost", "network"] as const;
@@ -94,16 +101,34 @@ function TextBlock({
   title: string;
   rows: SiteTextRow[];
   setData: React.Dispatch<React.SetStateAction<AdminCmsData>>;
-  onSaved: () => void;
+  onSaved: (event?: AdminSavedEvent) => void;
 }) {
+  const { setDirty, clearDirty, failed } = useAdminFeedback();
   const [draft, setDraft] = useState(() => Object.fromEntries(rows.map((row) => [row.key, row.value])));
-  const [status, setStatus] = useState("");
+  const [itemState, setItemState] = useState<ItemSaveState>("saved");
   const [saving, setSaving] = useState(false);
+  const dirty = rows.some((row) => (draft[row.key] ?? "") !== row.value);
+  const persistRef = useRef<() => Promise<void>>(async () => undefined);
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  useEffect(() => {
+    setItemState(dirty ? "unsaved" : "saved");
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!dirty) {
+      clearDirty(title);
+      return;
+    }
+    setDirty({
+      id: title,
+      save: () => void persistRef.current(),
+      discard: () => setDraft(Object.fromEntries(rows.map((row) => [row.key, row.value]))),
+    });
+  }, [clearDirty, dirty, rows, setDirty, title]);
+
+  async function persist() {
     setSaving(true);
-    setStatus("");
+    setItemState("saving");
     try {
       const updates = rows.map((row) => ({ key: row.key, value: draft[row.key] ?? "" }));
       await adminJson("/api/admin/text", { method: "PATCH", json: { updates } });
@@ -114,20 +139,31 @@ function TextBlock({
           row.key in nextValues ? { ...row, value: nextValues[row.key] } : row,
         ),
       }));
-      setStatus("Saved.");
-      onSaved();
+      setItemState("saved");
+      clearDirty(title);
+      onSaved({ label: `${title} saved`, viewHref: "/" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Save failed.");
+      setItemState("failed");
+      failed(error, "Check the text and click Save text again.");
     } finally {
       setSaving(false);
     }
+  }
+  persistRef.current = persist;
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    await persist();
   }
 
   if (!rows.length) return null;
 
   return (
     <form className="card admin-panel" onSubmit={save}>
-      <h2>{title}</h2>
+      <div className="admin-panel-head">
+        <h2>{title}</h2>
+        <StatusBadge state={itemState} />
+      </div>
       <div className="admin-fields">
         {rows.map((row) => (
           <label key={row.key} className="field">
@@ -148,10 +184,9 @@ function TextBlock({
           </label>
         ))}
       </div>
-      <p className="admin-muted">{status}</p>
-      <button type="submit" className="btn btn-primary btn-small" disabled={saving}>
-        {saving ? "Saving…" : "Save text"}
-      </button>
+      <BusyButton type="submit" className="btn btn-primary btn-small" busy={saving} busyLabel="Saving...">
+        Save text
+      </BusyButton>
     </form>
   );
 }
@@ -172,14 +207,22 @@ function ImageSlotBlock({
   device: "desktop" | "mobile";
   images: SiteImageRow[];
   setData: React.Dispatch<React.SetStateAction<AdminCmsData>>;
-  onSaved: () => void;
+  onSaved: (event?: AdminSavedEvent) => void;
   multi?: boolean;
 }) {
+  const { failed, confirm } = useAdminFeedback();
   const slot = slotImages(images, slotKey, device);
-  const [status, setStatus] = useState("");
+  const deviceLabel = slot.shared ? "" : device === "desktop" ? " (Desktop)" : " (Mobile)";
+  const [itemState, setItemState] = useState<ItemSaveState>("saved");
+  const [busy, setBusy] = useState(false);
+  const [uploadName, setUploadName] = useState("");
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
   async function upload(file: File, existing?: SiteImageRow, sortOrder = 0) {
-    setStatus("Uploading… 0%");
+    setBusy(true);
+    setItemState("saving");
+    setUploadName(file.name);
+    setUploadPercent(0);
     const form = new FormData();
     form.set("file", file);
     form.set("purpose", "site_image");
@@ -196,27 +239,39 @@ function ImageSlotBlock({
         "/api/admin/upload",
         form,
         "POST",
-        (percent) => setStatus(`Uploading… ${percent}%`),
+        (percent) => setUploadPercent(percent),
       );
       setData((prev) => {
         const rest = prev.images.filter((item) => item.id !== result.image.id);
         return { ...prev, images: [...rest, result.image] };
       });
-      setStatus(result.warning ? `Image updated. ${result.warning}` : "Image updated.");
-      onSaved();
+      setItemState("saved");
+      setUploadPercent(100);
+      onSaved({ label: `${title}${deviceLabel} saved`, viewHref: "/" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Upload failed.");
+      setItemState("failed");
+      failed(error, "Choose a JPG, PNG or WebP under 10MB and try Replace again.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function resetImage(image: SiteImageRow) {
+    const ok = await confirm(
+      "Reset this image?",
+      `Reset “${title}${deviceLabel}” to the default file? The current upload will be replaced.`,
+      "Reset",
+    );
+    if (!ok) return;
     const key = `${image.slot_key}:${image.device}${image.slot_key.endsWith("carousel") ? `:${image.sort_order}` : ""}`;
     const storage_path = DEFAULT_PATH[key];
     if (!storage_path) {
-      setStatus("No default file is stored for this slot.");
+      setItemState("failed");
+      failed("No default file is stored for this slot.", "Upload a new image instead.");
       return;
     }
-    setStatus("Resetting…");
+    setBusy(true);
+    setItemState("saving");
     try {
       const result = await adminJson<{ image: SiteImageRow }>("/api/admin/images", {
         method: "PATCH",
@@ -226,10 +281,13 @@ function ImageSlotBlock({
         ...prev,
         images: prev.images.map((item) => (item.id === result.image.id ? result.image : item)),
       }));
-      setStatus("Reset to the default image.");
-      onSaved();
+      setItemState("saved");
+      onSaved({ label: `${title}${deviceLabel} reset to default`, viewHref: "/" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Reset failed.");
+      setItemState("failed");
+      failed(error, "Try Reset again, or upload a new file.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -241,6 +299,8 @@ function ImageSlotBlock({
     const swap = [...ordered];
     const [row] = swap.splice(index, 1);
     swap.splice(next, 0, row);
+    setBusy(true);
+    setItemState("saving");
     try {
       await adminJson("/api/admin/images", {
         method: "PATCH",
@@ -253,14 +313,18 @@ function ImageSlotBlock({
           return at < 0 ? item : { ...item, sort_order: at };
         }),
       }));
-      setStatus("Order saved.");
-      onSaved();
+      setItemState("saved");
+      onSaved({ label: `${title} order saved`, viewHref: "/" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not reorder.");
+      setItemState("failed");
+      failed(error, "Try Move up or Move down again.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function saveAlt(image: SiteImageRow, alt: string) {
+    setItemState("saving");
     try {
       const result = await adminJson<{ image: SiteImageRow }>("/api/admin/images", {
         method: "PATCH",
@@ -270,9 +334,42 @@ function ImageSlotBlock({
         ...prev,
         images: prev.images.map((item) => (item.id === result.image.id ? result.image : item)),
       }));
-      onSaved();
+      setItemState("saved");
+      onSaved({ label: `${title} alt text saved`, viewHref: "/" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not save alt text.");
+      setItemState("failed");
+      failed(error, "Edit the alt text and click outside the box to save again.");
+    }
+  }
+
+  async function removeImage(image: SiteImageRow) {
+    const ok = await confirm(
+      "Remove this image?",
+      `Remove this image from “${title}”? It will leave the live carousel.`,
+      "Remove",
+    );
+    if (!ok) return;
+    setBusy(true);
+    setItemState("saving");
+    try {
+      await adminJson("/api/admin/images", { method: "DELETE", json: { id: image.id } });
+      setData((prev) => ({
+        ...prev,
+        images: prev.images.filter((item) => item.id !== image.id),
+      }));
+      setItemState("saved");
+      onSaved({
+        label: `${title} image removed`,
+        viewHref: "/",
+        undo: async () => {
+          failed("This image cannot be restored automatically. Please upload it again.");
+        },
+      });
+    } catch (error) {
+      setItemState("failed");
+      failed(error, "Try Remove again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -282,12 +379,22 @@ function ImageSlotBlock({
     <section className="card admin-panel">
       <div className="admin-panel-head">
         <h2>{title}</h2>
+        <StatusBadge state={itemState} />
         {slot.shared ? <span className="admin-badge">Shared by desktop and mobile</span> : null}
       </div>
       {RECOMMENDED[slotKey] ? (
         <p className="admin-muted">Recommended size: {RECOMMENDED[slotKey]}</p>
       ) : null}
-      <p className="admin-muted">{status}</p>
+      {uploadPercent !== null ? (
+        <div className="admin-progress">
+          <p className="admin-muted">
+            {busy ? `Uploading ${uploadName}… ${uploadPercent}%` : `${uploadName} uploaded.`}
+          </p>
+          <div className="admin-progress-bar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPercent}>
+            <span style={{ width: `${uploadPercent}%` }} />
+          </div>
+        </div>
+      ) : null}
       {visible.map((image) => (
         <article key={image.id} className="admin-image-row">
           {image.storage_path ? (
@@ -303,12 +410,13 @@ function ImageSlotBlock({
               />
             </label>
             <div className="admin-actions">
-              <label className="btn btn-line btn-small">
-                Replace
+              <label className={`btn btn-line btn-small${busy ? " is-disabled" : ""}`}>
+                {image.storage_path ? "Replace again" : "Replace"}
                 <input
                   hidden
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                  disabled={busy}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) void upload(file, image);
@@ -316,33 +424,20 @@ function ImageSlotBlock({
                   }}
                 />
               </label>
-              <button type="button" className="btn btn-line btn-small" onClick={() => void resetImage(image)}>
+              <BusyButton className="btn btn-line btn-small" busy={busy} busyLabel="Working..." onClick={() => void resetImage(image)}>
                 Reset
-              </button>
+              </BusyButton>
               {multi ? (
                 <>
-                  <button type="button" className="btn btn-line btn-small" onClick={() => void moveImage(image, -1)}>
+                  <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void moveImage(image, -1)}>
                     Move up
-                  </button>
-                  <button type="button" className="btn btn-line btn-small" onClick={() => void moveImage(image, 1)}>
+                  </BusyButton>
+                  <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void moveImage(image, 1)}>
                     Move down
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-line btn-small"
-                    onClick={() =>
-                      void adminJson("/api/admin/images", { method: "DELETE", json: { id: image.id } }).then(() => {
-                        setData((prev) => ({
-                          ...prev,
-                          images: prev.images.filter((item) => item.id !== image.id),
-                        }));
-                        setStatus("Removed.");
-                        onSaved();
-                      })
-                    }
-                  >
+                  </BusyButton>
+                  <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void removeImage(image)}>
                     Remove
-                  </button>
+                  </BusyButton>
                 </>
               ) : null}
             </div>
@@ -384,10 +479,11 @@ function ImageSlotBlock({
 }
 
 function WhyPanel({ data, device, setData, onSaved }: Omit<PanelProps, "tab">) {
-  const [status, setStatus] = useState("");
+  const { failed } = useAdminFeedback();
+  const [slideState, setSlideState] = useState<ItemSaveState>("saved");
 
   async function saveSlide(slide: (typeof data.slides)[number], patch: Partial<(typeof data.slides)[number]>) {
-    setStatus("");
+    setSlideState("saving");
     try {
       await adminJson("/api/admin/slides", {
         method: "PATCH",
@@ -397,10 +493,11 @@ function WhyPanel({ data, device, setData, onSaved }: Omit<PanelProps, "tab">) {
         ...prev,
         slides: prev.slides.map((item) => (item.id === slide.id ? { ...item, ...patch } : item)),
       }));
-      setStatus("Slide saved.");
-      onSaved();
+      setSlideState("saved");
+      onSaved({ label: `${slide.headline || "Why Exern slide"} saved`, viewHref: "/#content" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Save failed.");
+      setSlideState("failed");
+      failed(error, "Edit the slide text and leave the field to save again.");
     }
   }
 
@@ -412,10 +509,12 @@ function WhyPanel({ data, device, setData, onSaved }: Omit<PanelProps, "tab">) {
         setData={setData}
         onSaved={onSaved}
       />
-      <p className="admin-muted">{status}</p>
       {data.slides.map((slide, index) => (
         <section key={slide.id} className="card admin-panel">
-          <h2>Slide {index + 1}</h2>
+          <div className="admin-panel-head">
+            <h2>Slide {index + 1}</h2>
+            <StatusBadge state={slideState} />
+          </div>
           <div className="admin-fields">
             <label className="field">
               <span>Headline</span>
@@ -471,12 +570,18 @@ function WhyPanel({ data, device, setData, onSaved }: Omit<PanelProps, "tab">) {
 }
 
 function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "device">) {
-  const [status, setStatus] = useState("");
+  const { failed, confirm } = useAdminFeedback();
+  const [itemState, setItemState] = useState<ItemSaveState>("saved");
+  const [busy, setBusy] = useState(false);
+  const [uploadName, setUploadName] = useState("");
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [newTitle, setNewTitle] = useState("");
 
   async function createEvent(event: FormEvent) {
     event.preventDefault();
     if (!newTitle.trim()) return;
+    setBusy(true);
+    setItemState("saving");
     try {
       const result = await adminJson<{ event: EventRow }>("/api/admin/events", {
         method: "POST",
@@ -484,13 +589,18 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
       });
       setData((prev) => ({ ...prev, events: [...prev.events, result.event] }));
       setNewTitle("");
-      onSaved();
+      setItemState("saved");
+      onSaved({ label: `Event “${result.event.title}” added`, viewHref: "/#content" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not create event.");
+      setItemState("failed");
+      failed(error, "Type a title and click Add event again.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function patchEvent(event: EventRow, patch: Partial<EventRow>) {
+    setItemState("saving");
     try {
       await adminJson("/api/admin/events", {
         method: "PATCH",
@@ -500,27 +610,51 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
         ...prev,
         events: prev.events.map((item) => (item.id === event.id ? { ...item, ...patch } : item)),
       }));
-      onSaved();
+      setItemState("saved");
+      onSaved({ label: `Event “${patch.title ?? event.title}” saved`, viewHref: "/#content" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Save failed.");
+      setItemState("failed");
+      failed(error, "Edit the field and click outside it to save again.");
     }
   }
 
   async function togglePublish(event: EventRow) {
+    const next = !event.is_published;
+    setBusy(true);
+    setItemState("saving");
     try {
       await adminJson("/api/admin/events", {
         method: "PATCH",
-        json: { action: "publish", id: event.id, is_published: !event.is_published },
+        json: { action: "publish", id: event.id, is_published: next },
       });
       setData((prev) => ({
         ...prev,
         events: prev.events.map((item) =>
-          item.id === event.id ? { ...item, is_published: !item.is_published } : item,
+          item.id === event.id ? { ...item, is_published: next } : item,
         ),
       }));
-      onSaved();
+      setItemState("saved");
+      onSaved({
+        label: next ? `Event “${event.title}” published` : `Event “${event.title}” hidden`,
+        viewHref: "/#content",
+        undo: async () => {
+          await adminJson("/api/admin/events", {
+            method: "PATCH",
+            json: { action: "publish", id: event.id, is_published: event.is_published },
+          });
+          setData((prev) => ({
+            ...prev,
+            events: prev.events.map((item) =>
+              item.id === event.id ? { ...item, is_published: event.is_published } : item,
+            ),
+          }));
+        },
+      });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Publish failed.");
+      setItemState("failed");
+      failed(error, "Try Publish or Unpublish again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -530,6 +664,8 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
     const order = data.events.map((item) => item.id);
     const [id] = order.splice(index, 1);
     order.splice(next, 0, id);
+    setBusy(true);
+    setItemState("saving");
     try {
       await adminJson("/api/admin/events", { method: "PATCH", json: { action: "reorder", order } });
       setData((prev) => ({
@@ -539,29 +675,64 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
           return { ...item, sort_order };
         }),
       }));
-      onSaved();
+      setItemState("saved");
+      onSaved({ label: "Event order saved", viewHref: "/#content" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not reorder.");
+      setItemState("failed");
+      failed(error, "Try Move up or Move down again.");
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function removeEvent(id: string) {
-    if (!window.confirm("Delete this event?")) return;
+  async function removeEvent(event: EventRow) {
+    const ok = await confirm(
+      `Delete “${event.title}”?`,
+      `This removes the event, its cover and gallery from the live site.`,
+      "Delete event",
+    );
+    if (!ok) return;
+    setBusy(true);
+    setItemState("saving");
     try {
-      await adminJson("/api/admin/events", { method: "DELETE", json: { id } });
+      await adminJson("/api/admin/events", { method: "DELETE", json: { id: event.id } });
       setData((prev) => ({
         ...prev,
-        events: prev.events.filter((item) => item.id !== id),
-        eventImages: prev.eventImages.filter((item) => item.event_id !== id),
+        events: prev.events.filter((item) => item.id !== event.id),
+        eventImages: prev.eventImages.filter((item) => item.event_id !== event.id),
       }));
-      onSaved();
+      setItemState("saved");
+      onSaved({
+        label: `Event “${event.title}” deleted`,
+        viewHref: "/#content",
+        undo: async () => {
+          const result = await adminJson<{ event: EventRow }>("/api/admin/events", {
+            method: "POST",
+            json: {
+              title: event.title,
+              date_label: event.date_label,
+              location: event.location,
+              summary: event.summary,
+              description: event.description,
+              details: event.details,
+            },
+          });
+          setData((prev) => ({ ...prev, events: [...prev.events, result.event] }));
+        },
+      });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Delete failed.");
+      setItemState("failed");
+      failed(error, "Try Delete again.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function uploadCover(eventId: string, file: File) {
-    setStatus("Uploading cover… 0%");
+    setBusy(true);
+    setItemState("saving");
+    setUploadName(file.name);
+    setUploadPercent(0);
     const form = new FormData();
     form.set("file", file);
     form.set("purpose", "event_cover");
@@ -572,21 +743,28 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
         "/api/admin/upload",
         form,
         "POST",
-        (percent) => setStatus(`Uploading cover… ${percent}%`),
+        (percent) => setUploadPercent(percent),
       );
       setData((prev) => ({
         ...prev,
         events: prev.events.map((item) => (item.id === eventId ? result.event : item)),
       }));
-      setStatus("Cover updated.");
-      onSaved();
+      setItemState("saved");
+      setUploadPercent(100);
+      onSaved({ label: "Event cover saved", viewHref: "/#content" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Upload failed.");
+      setItemState("failed");
+      failed(error, "Choose a JPG, PNG or WebP under 10MB and try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function uploadGallery(eventId: string, file: File) {
-    setStatus("Uploading gallery image… 0%");
+    setBusy(true);
+    setItemState("saving");
+    setUploadName(file.name);
+    setUploadPercent(0);
     const form = new FormData();
     form.set("file", file);
     form.set("purpose", "event_image");
@@ -597,13 +775,17 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
         "/api/admin/upload",
         form,
         "POST",
-        (percent) => setStatus(`Uploading gallery image… ${percent}%`),
+        (percent) => setUploadPercent(percent),
       );
       setData((prev) => ({ ...prev, eventImages: [...prev.eventImages, result.event_image] }));
-      setStatus("Gallery image added.");
-      onSaved();
+      setItemState("saved");
+      setUploadPercent(100);
+      onSaved({ label: "Event gallery image added", viewHref: "/#content" });
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Upload failed.");
+      setItemState("failed");
+      failed(error, "Choose a JPG, PNG or WebP under 10MB and try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -621,11 +803,20 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
           <span>Title</span>
           <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
         </label>
-        <button type="submit" className="btn btn-primary btn-small">
+        <BusyButton type="submit" className="btn btn-primary btn-small" busy={busy} busyLabel="Adding...">
           Add event
-        </button>
+        </BusyButton>
       </form>
-      <p className="admin-muted">{status}</p>
+      {uploadPercent !== null ? (
+        <div className="admin-progress">
+          <p className="admin-muted">
+            {busy ? `Uploading ${uploadName}… ${uploadPercent}%` : `${uploadName} uploaded.`}
+          </p>
+          <div className="admin-progress-bar">
+            <span style={{ width: `${uploadPercent}%` }} />
+          </div>
+        </div>
+      ) : null}
       {data.events.map((event, eventIndex) => {
         const gallery = data.eventImages
           .filter((item) => item.event_id === event.id)
@@ -634,9 +825,10 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
           <section key={event.id} className="card admin-panel">
             <div className="admin-panel-head">
               <h2>{event.title}</h2>
-              <button type="button" className="btn btn-line btn-small" onClick={() => void togglePublish(event)}>
+              <StatusBadge state={itemState} />
+              <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void togglePublish(event)}>
                 {event.is_published ? "Unpublish" : "Publish"}
-              </button>
+              </BusyButton>
             </div>
             <div className="admin-fields">
               <label className="field">
@@ -764,9 +956,9 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
               >
                 Move down
               </button>
-              <button type="button" className="btn btn-line btn-small" onClick={() => void removeEvent(event.id)}>
+              <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void removeEvent(event)}>
                 Delete
-              </button>
+              </BusyButton>
             </div>
           </section>
         );
@@ -776,7 +968,7 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
 }
 
 function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "device">) {
-  const [status, setStatus] = useState("");
+  const { failed, confirm } = useAdminFeedback();
   const [faqQ, setFaqQ] = useState("");
   const [faqA, setFaqA] = useState("");
   const [partnerName, setPartnerName] = useState("");
@@ -787,15 +979,20 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
     index: number,
     direction: -1 | 1,
     apply: (order: string[]) => void,
+    label: string,
   ) {
     const next = index + direction;
     if (next < 0 || next >= ids.length) return;
     const order = [...ids];
     const [id] = order.splice(index, 1);
     order.splice(next, 0, id);
-    await adminJson(url, { method: "PATCH", json: { action: "reorder", order } });
-    apply(order);
-    onSaved();
+    try {
+      await adminJson(url, { method: "PATCH", json: { action: "reorder", order } });
+      apply(order);
+      onSaved({ label, viewHref: "/" });
+    } catch (error) {
+      failed(error, "Try Move up or Move down again.");
+    }
   }
 
   return (
@@ -863,6 +1060,7 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
                           sort_order,
                         })),
                       })),
+                    "Social link order saved",
                   )
                 }
               >
@@ -886,6 +1084,7 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
                           sort_order,
                         })),
                       })),
+                    "Social link order saved",
                   )
                 }
               >
@@ -970,12 +1169,33 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
               <button
                 type="button"
                 className="btn btn-line btn-small"
-                onClick={() =>
-                  void adminJson("/api/admin/faqs", { method: "DELETE", json: { id: faq.id } }).then(() => {
-                    setData((prev) => ({ ...prev, faqs: prev.faqs.filter((item) => item.id !== faq.id) }));
-                    onSaved();
-                  })
-                }
+                onClick={() => {
+                  void (async () => {
+                    const ok = await confirm(
+                      `Delete “${faq.question}”?`,
+                      "This FAQ will leave the live site. You can Undo for a few seconds.",
+                      "Delete FAQ",
+                    );
+                    if (!ok) return;
+                    try {
+                      await adminJson("/api/admin/faqs", { method: "DELETE", json: { id: faq.id } });
+                      setData((prev) => ({ ...prev, faqs: prev.faqs.filter((item) => item.id !== faq.id) }));
+                      onSaved({
+                        label: `FAQ “${faq.question}” deleted`,
+                        viewHref: "/faqs",
+                        undo: async () => {
+                          const result = await adminJson<{ faq: (typeof data.faqs)[number] }>("/api/admin/faqs", {
+                            method: "POST",
+                            json: { question: faq.question, answer: faq.answer },
+                          });
+                          setData((prev) => ({ ...prev, faqs: [...prev.faqs, result.faq] }));
+                        },
+                      });
+                    } catch (error) {
+                      failed(error, "Try Delete again.");
+                    }
+                  })();
+                }}
               >
                 Delete
               </button>
@@ -998,6 +1218,7 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
                           sort_order,
                         })),
                       })),
+                    "FAQ order saved",
                   )
                 }
               >
@@ -1021,6 +1242,7 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
                           sort_order,
                         })),
                       })),
+                    "FAQ order saved",
                   )
                 }
               >
@@ -1124,15 +1346,36 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
             <button
               type="button"
               className="btn btn-line btn-small"
-              onClick={() =>
-                void adminJson("/api/admin/partners", { method: "DELETE", json: { id: partner.id } }).then(() => {
-                  setData((prev) => ({
-                    ...prev,
-                    partners: prev.partners.filter((item) => item.id !== partner.id),
-                  }));
-                  onSaved();
-                })
-              }
+              onClick={() => {
+                void (async () => {
+                  const ok = await confirm(
+                    `Delete partner “${partner.name}”?`,
+                    "The partner will leave the live footer. You can Undo for a few seconds.",
+                    "Delete partner",
+                  );
+                  if (!ok) return;
+                  try {
+                    await adminJson("/api/admin/partners", { method: "DELETE", json: { id: partner.id } });
+                    setData((prev) => ({
+                      ...prev,
+                      partners: prev.partners.filter((item) => item.id !== partner.id),
+                    }));
+                    onSaved({
+                      label: `Partner “${partner.name}” deleted`,
+                      viewHref: "/",
+                      undo: async () => {
+                        const result = await adminJson<{ partner: (typeof data.partners)[number] }>(
+                          "/api/admin/partners",
+                          { method: "POST", json: { name: partner.name } },
+                        );
+                        setData((prev) => ({ ...prev, partners: [...prev.partners, result.partner] }));
+                      },
+                    });
+                  } catch (error) {
+                    failed(error, "Try Delete partner again.");
+                  }
+                })();
+              }}
             >
               Delete partner
             </button>
@@ -1162,7 +1405,6 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
           </button>
         </form>
       </section>
-      <p className="admin-muted">{status}</p>
     </div>
   );
 }

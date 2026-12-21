@@ -5,6 +5,13 @@ import type { AdminCmsData } from "@/lib/cms/admin-bundle";
 import type { InstructionMediaRow, InstructionSetRow, InstructionStepRow } from "@/lib/cms/types";
 import { mediaPublicUrl } from "@/lib/supabase/env";
 import { adminForm, adminJson } from "@/components/admin/admin-api";
+import {
+  BusyButton,
+  StatusBadge,
+  useAdminFeedback,
+  type AdminSavedEvent,
+  type ItemSaveState,
+} from "@/components/admin/admin-feedback";
 
 function thumb(path: string | null | undefined) {
   return path ? mediaPublicUrl(path) : "";
@@ -54,10 +61,11 @@ export function InstructionsPanel({
 }: {
   data: AdminCmsData;
   setData: React.Dispatch<React.SetStateAction<AdminCmsData>>;
-  onSaved: () => void;
+  onSaved: (event?: AdminSavedEvent) => void;
 }) {
+  const { failed, confirm } = useAdminFeedback();
   const [editId, setEditId] = useState<string | null>(null);
-  const [status, setStatus] = useState("");
+  const [itemState, setItemState] = useState<ItemSaveState>("saved");
 
   const sets = [...data.instructionSets].sort((a, b) => a.sort_order - b.sort_order);
 
@@ -67,15 +75,21 @@ export function InstructionsPanel({
     const order = sets.map((item) => item.id);
     const [id] = order.splice(index, 1);
     order.splice(next, 0, id);
-    await adminJson("/api/admin/instructions", { method: "PATCH", json: { action: "reorder", order } });
-    setData((prev) => ({
-      ...prev,
-      instructionSets: order.map((itemId, sort_order) => ({
-        ...prev.instructionSets.find((item) => item.id === itemId)!,
-        sort_order,
-      })),
-    }));
-    onSaved();
+    try {
+      await adminJson("/api/admin/instructions", { method: "PATCH", json: { action: "reorder", order } });
+      setData((prev) => ({
+        ...prev,
+        instructionSets: order.map((itemId, sort_order) => ({
+          ...prev.instructionSets.find((item) => item.id === itemId)!,
+          sort_order,
+        })),
+      }));
+      setItemState("saved");
+      onSaved({ label: "Instruction set order saved", viewHref: "/#content" });
+    } catch (error) {
+      setItemState("failed");
+      failed(error, "Try Move up or Move down again.");
+    }
   }
 
   if (editId) {
@@ -96,7 +110,10 @@ export function InstructionsPanel({
   return (
     <div className="admin-stack">
       <section className="card admin-panel">
-        <h2>Instructions (See It in Action)</h2>
+        <div className="admin-panel-head">
+          <h2>Instructions (See It in Action)</h2>
+          <StatusBadge state={itemState} />
+        </div>
         <p className="admin-muted">Each set is a title, media, and a list of steps. Published sets appear in the See It in Action tab.</p>
         <button
           type="button"
@@ -105,13 +122,16 @@ export function InstructionsPanel({
             void adminJson<{ set: InstructionSetRow }>("/api/admin/instructions", { method: "POST" }).then((result) => {
               setData((prev) => ({ ...prev, instructionSets: [...prev.instructionSets, result.set] }));
               setEditId(result.set.id);
-              onSaved();
+              setItemState("saved");
+              onSaved({ label: "Instruction set added", viewHref: "/#content" });
+            }).catch((error) => {
+              setItemState("failed");
+              failed(error, "Try Add instruction set again.");
             })
           }
         >
           Add instruction set
         </button>
-        {status ? <p>{status}</p> : null}
       </section>
       {sets.map((set, index) => (
         <article key={set.id} className="card admin-panel">
@@ -148,7 +168,28 @@ export function InstructionsPanel({
                     ...prev,
                     instructionSets: prev.instructionSets.map((item) => (item.id === set.id ? result.set : item)),
                   }));
-                  onSaved();
+                  setItemState("saved");
+                  onSaved({
+                    label: result.set.is_published
+                      ? `Instruction set “${set.title || "Untitled set"}” shown`
+                      : `Instruction set “${set.title || "Untitled set"}” hidden`,
+                    viewHref: "/#content",
+                    undo: async () => {
+                      const reverted = await adminJson<{ set: InstructionSetRow }>("/api/admin/instructions", {
+                        method: "PATCH",
+                        json: { set: { id: set.id, is_published: set.is_published } },
+                      });
+                      setData((prev) => ({
+                        ...prev,
+                        instructionSets: prev.instructionSets.map((item) =>
+                          item.id === set.id ? reverted.set : item,
+                        ),
+                      }));
+                    },
+                  });
+                }).catch((error) => {
+                  setItemState("failed");
+                  failed(error, "Try Hide or Show again.");
                 })
               }
             >
@@ -158,23 +199,28 @@ export function InstructionsPanel({
               type="button"
               className="btn btn-line btn-small"
               onClick={() => {
-                if (
-                  !window.confirm(
-                    `Delete whole set “${set.title || "Untitled set"}”? Its media and steps will be removed.`,
-                  )
-                ) {
-                  return;
-                }
-                void adminJson("/api/admin/instructions", { method: "DELETE", json: { id: set.id } }).then(() => {
-                  setData((prev) => ({
-                    ...prev,
-                    instructionSets: prev.instructionSets.filter((item) => item.id !== set.id),
-                    instructionMedia: prev.instructionMedia.filter((item) => item.set_id !== set.id),
-                    instructionSteps: prev.instructionSteps.filter((item) => item.set_id !== set.id),
-                  }));
-                  setStatus("Set deleted.");
-                  onSaved();
-                });
+                void (async () => {
+                  const ok = await confirm(
+                    `Delete whole set “${set.title || "Untitled set"}”?`,
+                    "Its media files and steps will be removed from the live tab. This cannot be undone from the site.",
+                    "Delete whole set",
+                  );
+                  if (!ok) return;
+                  try {
+                    await adminJson("/api/admin/instructions", { method: "DELETE", json: { id: set.id } });
+                    setData((prev) => ({
+                      ...prev,
+                      instructionSets: prev.instructionSets.filter((item) => item.id !== set.id),
+                      instructionMedia: prev.instructionMedia.filter((item) => item.set_id !== set.id),
+                      instructionSteps: prev.instructionSteps.filter((item) => item.set_id !== set.id),
+                    }));
+                    setItemState("saved");
+                    onSaved({ label: `Instruction set “${set.title || "Untitled set"}” deleted`, viewHref: "/#content" });
+                  } catch (error) {
+                    setItemState("failed");
+                    failed(error, "Try Delete whole set again.");
+                  }
+                })();
               }}
             >
               Delete whole set
@@ -198,9 +244,10 @@ function SetEditor({
   media: InstructionMediaRow[];
   steps: InstructionStepRow[];
   setData: React.Dispatch<React.SetStateAction<AdminCmsData>>;
-  onSaved: () => void;
+  onSaved: (event?: AdminSavedEvent) => void;
   onBack: () => void;
 }) {
+  const { failed, confirm, setDirty: registerDirty, clearDirty } = useAdminFeedback();
   const [title, setTitle] = useState(setRow.title);
   const [subtitle, setSubtitle] = useState(setRow.subtitle);
   const [listStyle, setListStyle] = useState(setRow.list_style);
@@ -209,10 +256,14 @@ function SetEditor({
   const [paste, setPaste] = useState("");
   const [link, setLink] = useState("");
   const [progress, setProgress] = useState("");
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [savedAt, setSavedAt] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyFlag] = useState(false);
+  const [itemState, setItemState] = useState<ItemSaveState>("saved");
+  const [saving, setSaving] = useState(false);
   const fileImage = useRef<HTMLInputElement>(null);
   const fileVideo = useRef<HTMLInputElement>(null);
+  const saveRef = useRef<() => Promise<void>>(async () => undefined);
 
   const snapshot = useMemo(
     () => JSON.stringify({ title: setRow.title, subtitle: setRow.subtitle, list_style: setRow.list_style, is_published: setRow.is_published, steps: steps.map((item) => item.text) }),
@@ -221,18 +272,28 @@ function SetEditor({
 
   useEffect(() => {
     const next = JSON.stringify({ title, subtitle, list_style: listStyle, is_published: published, steps: draftSteps });
-    setDirty(next !== snapshot);
+    const nextDirty = next !== snapshot;
+    setDirtyFlag(nextDirty);
+    setItemState(nextDirty ? "unsaved" : "saved");
   }, [title, subtitle, listStyle, published, draftSteps, snapshot]);
 
   useEffect(() => {
-    if (!dirty) return;
-    const onLeave = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onLeave);
-    return () => window.removeEventListener("beforeunload", onLeave);
-  }, [dirty]);
+    if (!dirty) {
+      clearDirty(setRow.id);
+      return;
+    }
+    registerDirty({
+      id: setRow.id,
+      save: () => void saveRef.current(),
+      discard: () => {
+        setTitle(setRow.title);
+        setSubtitle(setRow.subtitle);
+        setListStyle(setRow.list_style);
+        setPublished(setRow.is_published);
+        setDraftSteps(steps.map((item) => item.text));
+      },
+    });
+  }, [clearDirty, dirty, registerDirty, setRow, steps]);
 
   function replaceMedia(next: InstructionMediaRow, removeId?: string) {
     setData((prev) => {
@@ -242,6 +303,8 @@ function SetEditor({
   }
 
   async function save() {
+    setSaving(true);
+    setItemState("saving");
     setProgress("Saving…");
     try {
       const result = await adminJson<{ set: InstructionSetRow }>("/api/admin/instructions", {
@@ -271,14 +334,26 @@ function SetEditor({
       setSavedAt(
         result.set.is_published ? `Saved and published at ${time}` : `Saved at ${time} (hidden on the site)`,
       );
-      setDirty(false);
-      onSaved();
+      setDirtyFlag(false);
+      clearDirty(setRow.id);
+      setItemState("saved");
+      onSaved({
+        label: result.set.is_published
+          ? `Instruction set “${result.set.title || "Untitled set"}” saved`
+          : `Instruction set “${result.set.title || "Untitled set"}” saved (hidden)`,
+        viewHref: "/#content",
+      });
     } catch (error) {
-      setProgress(error instanceof Error ? error.message : "Could not save.");
+      setItemState("failed");
+      failed(error, "Click Save again after fixing the title or steps.");
+      setProgress("");
       return;
+    } finally {
+      setSaving(false);
     }
     setProgress("");
   }
+  saveRef.current = save;
 
   async function addImage(file: File) {
     const form = new FormData();
@@ -288,9 +363,10 @@ function SetEditor({
     form.set("folder", "instructions");
     setProgress("Uploading image…");
     try {
-      const result = await adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form, "POST", (percent) =>
-        setProgress(`Uploading image… ${percent}%`),
-      );
+      const result = await adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form, "POST", (percent) => {
+        setUploadPercent(percent);
+        setProgress(`Uploading image… ${percent}%`);
+      });
       replaceMedia(result.media);
       onSaved();
       setProgress("Image added.");
@@ -311,9 +387,10 @@ function SetEditor({
     form.set("folder", "instructions");
     setProgress("Uploading video…");
     try {
-      const result = await adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form, "POST", (percent) =>
-        setProgress(`Uploading video… ${percent}%`),
-      );
+      const result = await adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form, "POST", (percent) => {
+        setUploadPercent(percent);
+        setProgress(`Uploading video… ${percent}%`);
+      });
       replaceMedia(result.media);
       const blob = await posterFromVideo(file);
       if (blob) {
@@ -371,15 +448,28 @@ function SetEditor({
           type="button"
           className="btn btn-line"
           onClick={() => {
-            if (dirty && !window.confirm("You have unsaved changes. Leave without saving?")) return;
-            onBack();
+            void (async () => {
+              if (dirty) {
+                const ok = await confirm(
+                  "Unsaved changes",
+                  "You have unsaved changes in this set. Leave without saving?",
+                  "Leave without saving",
+                );
+                if (!ok) return;
+              }
+              clearDirty(setRow.id);
+              onBack();
+            })();
           }}
         >
           Back to list
         </button>
       </div>
       <section className="card admin-panel">
-        <h2>Set details</h2>
+        <div className="admin-panel-head">
+          <h2>Set details</h2>
+          <StatusBadge state={itemState} />
+        </div>
         <label className="field">
           <span>Title</span>
           <input value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -403,6 +493,16 @@ function SetEditor({
 
       <section className="card admin-panel">
         <h2>Media</h2>
+        {uploadPercent !== null ? (
+          <div className="admin-progress">
+            <p className="admin-muted">{progress || `Uploading… ${uploadPercent}%`}</p>
+            <div className="admin-progress-bar">
+              <span style={{ width: `${uploadPercent}%` }} />
+            </div>
+          </div>
+        ) : progress ? (
+          <p className="admin-muted">{progress}</p>
+        ) : null}
         <p className="admin-muted">Images: JPG, PNG or WebP, max 10 MB. Videos: MP4 or WebM, max 50 MB (the storage limit). You can set a thumbnail for each video.</p>
         <div className="admin-actions">
           <button type="button" className="btn btn-line btn-small" onClick={() => fileImage.current?.click()}>
@@ -501,14 +601,24 @@ function SetEditor({
                 type="button"
                 className="btn btn-line btn-small"
                 onClick={() => {
-                  if (!window.confirm("Remove this media item?")) return;
-                  void adminJson("/api/admin/instructions/media", { method: "DELETE", json: { id: item.id } }).then(() => {
-                    setData((prev) => ({
-                      ...prev,
-                      instructionMedia: prev.instructionMedia.filter((row) => row.id !== item.id),
-                    }));
-                    onSaved();
-                  });
+                  void (async () => {
+                    const ok = await confirm(
+                      "Remove this media item?",
+                      "It will leave the live See It in Action tab. Upload it again if you still need it.",
+                      "Remove",
+                    );
+                    if (!ok) return;
+                    try {
+                      await adminJson("/api/admin/instructions/media", { method: "DELETE", json: { id: item.id } });
+                      setData((prev) => ({
+                        ...prev,
+                        instructionMedia: prev.instructionMedia.filter((row) => row.id !== item.id),
+                      }));
+                      onSaved({ label: "Instruction media removed", viewHref: "/#content" });
+                    } catch (error) {
+                      failed(error, "Try Remove again.");
+                    }
+                  })();
                 }}
               >
                 Remove
@@ -598,8 +708,15 @@ function SetEditor({
           type="button"
           className="btn btn-line btn-small"
           onClick={() => {
-            if (!window.confirm("Delete all instructions in this set?")) return;
-            setDraftSteps([]);
+            void (async () => {
+              const ok = await confirm(
+                "Delete all instructions in this set?",
+                "This clears the step list. Click Save to apply it on the live site.",
+                "Delete all instructions",
+              );
+              if (!ok) return;
+              setDraftSteps([]);
+            })();
           }}
         >
           Delete all instructions in this set
@@ -607,9 +724,9 @@ function SetEditor({
       </section>
 
       <div className="admin-actions">
-        <button type="button" className="btn btn-primary" onClick={() => void save()}>
+        <BusyButton className="btn btn-primary" busy={saving} busyLabel="Saving..." onClick={() => void save()}>
           Save
-        </button>
+        </BusyButton>
         {savedAt ? (
           <p>
             {savedAt}{" "}

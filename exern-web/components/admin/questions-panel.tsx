@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { AdminCmsData } from "@/lib/cms/admin-bundle";
 import type { FaqQuestionRow, FaqQuestionStatus, FaqRow } from "@/lib/cms/types";
 import { adminJson } from "@/components/admin/admin-api";
+import { BusyButton, StatusBadge, useAdminFeedback, type AdminSavedEvent, type ItemSaveState } from "@/components/admin/admin-feedback";
 
 const FILTERS: { id: "all" | FaqQuestionStatus; label: string }[] = [
   { id: "all", label: "All" },
@@ -26,14 +27,16 @@ export function QuestionsPanel({
 }: {
   data: AdminCmsData;
   setData: React.Dispatch<React.SetStateAction<AdminCmsData>>;
-  onSaved: () => void;
+  onSaved: (event?: AdminSavedEvent) => void;
 }) {
+  const { failed, confirm } = useAdminFeedback();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("new");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [footerFlags, setFooterFlags] = useState<Record<string, boolean>>({});
-  const [status, setStatus] = useState("");
+  const [itemState, setItemState] = useState<ItemSaveState>("saved");
+  const [busy, setBusy] = useState(false);
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -53,7 +56,8 @@ export function QuestionsPanel({
   }
 
   async function act(item: FaqQuestionRow, action: "reply" | "publish" | "archive") {
-    setStatus("");
+    setBusy(true);
+    setItemState("saving");
     try {
       const result = await adminJson<{ question: FaqQuestionRow; faq?: FaqRow | null; emailed?: boolean }>(
         "/api/admin/questions",
@@ -68,20 +72,26 @@ export function QuestionsPanel({
         },
       );
       apply(result.question, result.faq);
-      if (action === "publish") onSaved();
-      if (action === "reply" || action === "publish") {
-        setStatus(
-          result.emailed
+      setItemState("saved");
+      if (action === "publish") {
+        onSaved({ label: "Question published to FAQs", viewHref: "/faqs" });
+      } else if (action === "reply") {
+        onSaved({
+          label: result.emailed
             ? "Reply saved. The visitor was emailed."
             : item.contact_type === "email"
               ? "Reply saved. No email was sent because email is not configured."
               : "Reply saved.",
-        );
+          viewHref: "/admin",
+        });
       } else {
-        setStatus("Archived.");
+        onSaved({ label: "Question archived", viewHref: "/admin" });
       }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not save that change.");
+      setItemState("failed");
+      failed(error, "Write a reply and try Save reply again.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -106,7 +116,7 @@ export function QuestionsPanel({
             </button>
           ))}
         </div>
-        {status ? <p>{status}</p> : null}
+        <StatusBadge state={itemState} />
       </section>
       {rows.map((item) => {
         const open = openId === item.id;
@@ -139,31 +149,46 @@ export function QuestionsPanel({
                   <span>Show in footer</span>
                 </label>
                 <div className="admin-actions">
-                  <button type="button" className="btn btn-primary btn-small" onClick={() => void act(item, "reply")}>
+                  <BusyButton className="btn btn-primary btn-small" busy={busy} onClick={() => void act(item, "reply")}>
                     Save reply
-                  </button>
-                  <button type="button" className="btn btn-line btn-small" onClick={() => void act(item, "publish")}>
+                  </BusyButton>
+                  <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void act(item, "publish")}>
                     Reply and publish to FAQs
-                  </button>
-                  <button type="button" className="btn btn-line btn-small" onClick={() => void act(item, "archive")}>
+                  </BusyButton>
+                  <BusyButton className="btn btn-line btn-small" busy={busy} onClick={() => void act(item, "archive")}>
                     Archive
-                  </button>
-                  <button
-                    type="button"
+                  </BusyButton>
+                  <BusyButton
                     className="btn btn-line btn-small"
+                    busy={busy}
                     onClick={() => {
-                      if (!window.confirm("Delete this question?")) return;
-                      void adminJson("/api/admin/questions", { method: "DELETE", json: { id: item.id } }).then(() => {
-                        setData((prev) => ({
-                          ...prev,
-                          questions: prev.questions.filter((row) => row.id !== item.id),
-                        }));
-                        setStatus("Deleted.");
-                      });
+                      void (async () => {
+                        const ok = await confirm(
+                          "Delete this question?",
+                          `Delete the question from ${item.name || "this visitor"}? This cannot be undone from the site.`,
+                          "Delete question",
+                        );
+                        if (!ok) return;
+                        setBusy(true);
+                        try {
+                          await adminJson("/api/admin/questions", { method: "DELETE", json: { id: item.id } });
+                          setData((prev) => ({
+                            ...prev,
+                            questions: prev.questions.filter((row) => row.id !== item.id),
+                          }));
+                          setItemState("saved");
+                          onSaved({ label: "Question deleted", viewHref: "/admin" });
+                        } catch (error) {
+                          setItemState("failed");
+                          failed(error, "Try Delete again.");
+                        } finally {
+                          setBusy(false);
+                        }
+                      })();
                     }}
                   >
                     Delete
-                  </button>
+                  </BusyButton>
                 </div>
               </div>
             ) : null}

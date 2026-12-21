@@ -53,9 +53,19 @@ export function AdminLogin() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error ? <p className="admin-error">{error}</p> : null}
+        {error ? (
+          <p className="admin-error" role="alert">
+            {error}. Check the email and password, then try Sign in again.
+          </p>
+        ) : null}
         <button type="submit" className="btn btn-primary" disabled={loading}>
-          {loading ? "Signing in…" : "Sign in"}
+          {loading ? (
+            <>
+              <span className="admin-spinner" aria-hidden="true" /> Signing in...
+            </>
+          ) : (
+            "Sign in"
+          )}
         </button>
       </form>
     </div>
