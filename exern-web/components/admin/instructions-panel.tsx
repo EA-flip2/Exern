@@ -543,86 +543,88 @@ function SetEditor({
         </button>
         {progress ? <p>{progress}</p> : null}
         {media.map((item, index) => (
-          <article key={item.id} className="admin-row">
+          <article key={item.id} className="admin-image-row">
             {thumb(item.poster_path || (item.kind === "image" ? item.storage_path : null)) ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img className="admin-thumb" src={thumb(item.poster_path || item.storage_path)} alt="" />
             ) : (
-              <p className="admin-muted">{item.kind === "video_link" ? item.video_url : item.kind}</p>
+              <p className="admin-media-label">{item.kind === "video_link" ? item.video_url : item.kind}</p>
             )}
-            <label className="field">
-              <span>Alt text or caption</span>
-              <input
-                defaultValue={item.alt || item.caption}
-                onBlur={(event) =>
-                  void adminJson("/api/admin/instructions/media", {
-                    method: "PATCH",
-                    json: { media: { id: item.id, alt: event.target.value, caption: event.target.value } },
-                  }).then(() => onSaved())
-                }
-              />
-            </label>
-            {item.kind !== "image" ? (
+            <div className="admin-image-meta">
               <label className="field">
-                <span>Video thumbnail</span>
+                <span>Alt text or caption</span>
                 <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!file) return;
-                    const form = new FormData();
-                    form.set("file", file);
-                    form.set("purpose", "instruction_poster");
-                    form.set("media_id", item.id);
-                    form.set("folder", "instructions");
-                    void adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form).then((result) => {
-                      replaceMedia(result.media);
-                      onSaved();
-                    });
-                  }}
+                  defaultValue={item.alt || item.caption}
+                  onBlur={(event) =>
+                    void adminJson("/api/admin/instructions/media", {
+                      method: "PATCH",
+                      json: { media: { id: item.id, alt: event.target.value, caption: event.target.value } },
+                    }).then(() => onSaved())
+                  }
                 />
               </label>
-            ) : null}
-            <div className="admin-actions">
-              <button type="button" className="btn btn-line btn-small" disabled={index === 0} onClick={() => void moveMedia(index, -1)}>
-                Move up
-              </button>
-              <button
-                type="button"
-                className="btn btn-line btn-small"
-                disabled={index === media.length - 1}
-                onClick={() => void moveMedia(index, 1)}
-              >
-                Move down
-              </button>
-              <button
-                type="button"
-                className="btn btn-line btn-small"
-                onClick={() => {
-                  void (async () => {
-                    const ok = await confirm(
-                      "Remove this media item?",
-                      "It will leave the live See It in Action tab. Upload it again if you still need it.",
-                      "Remove",
-                    );
-                    if (!ok) return;
-                    try {
-                      await adminJson("/api/admin/instructions/media", { method: "DELETE", json: { id: item.id } });
-                      setData((prev) => ({
-                        ...prev,
-                        instructionMedia: prev.instructionMedia.filter((row) => row.id !== item.id),
-                      }));
-                      onSaved({ label: "Instruction media removed", viewHref: "/#content" });
-                    } catch (error) {
-                      failed(error, "Try Remove again.");
-                    }
-                  })();
-                }}
-              >
-                Remove
-              </button>
+              {item.kind !== "image" ? (
+                <label className="field">
+                  <span>Video thumbnail</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      if (!file) return;
+                      const form = new FormData();
+                      form.set("file", file);
+                      form.set("purpose", "instruction_poster");
+                      form.set("media_id", item.id);
+                      form.set("folder", "instructions");
+                      void adminForm<{ media: InstructionMediaRow }>("/api/admin/upload", form).then((result) => {
+                        replaceMedia(result.media);
+                        onSaved();
+                      });
+                    }}
+                  />
+                </label>
+              ) : null}
+              <div className="admin-actions">
+                <button type="button" className="btn btn-line btn-small" disabled={index === 0} onClick={() => void moveMedia(index, -1)}>
+                  Move up
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line btn-small"
+                  disabled={index === media.length - 1}
+                  onClick={() => void moveMedia(index, 1)}
+                >
+                  Move down
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line btn-small"
+                  onClick={() => {
+                    void (async () => {
+                      const ok = await confirm(
+                        "Remove this media item?",
+                        "It will leave the live See It in Action tab. Upload it again if you still need it.",
+                        "Remove",
+                      );
+                      if (!ok) return;
+                      try {
+                        await adminJson("/api/admin/instructions/media", { method: "DELETE", json: { id: item.id } });
+                        setData((prev) => ({
+                          ...prev,
+                          instructionMedia: prev.instructionMedia.filter((row) => row.id !== item.id),
+                        }));
+                        onSaved({ label: "Instruction media removed", viewHref: "/#content" });
+                      } catch (error) {
+                        failed(error, "Try Remove again.");
+                      }
+                    })();
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
             </div>
           </article>
         ))}
@@ -631,54 +633,56 @@ function SetEditor({
       <section className="card admin-panel">
         <h2>Instructions</h2>
         {draftSteps.map((text, index) => (
-          <div key={index} className="admin-row">
-            <span className="admin-muted">{listStyle === "bullets" ? "•" : index + 1}.</span>
-            <label className="field">
-              <span className="sr-only">Step {index + 1}</span>
-              <textarea
-                rows={2}
-                value={text}
-                onChange={(event) =>
-                  setDraftSteps((prev) => prev.map((item, at) => (at === index ? event.target.value : item)))
-                }
-              />
-            </label>
-            <div className="admin-actions">
-              <button
-                type="button"
-                className="btn btn-line btn-small"
-                disabled={index === 0}
-                onClick={() =>
-                  setDraftSteps((prev) => {
-                    const next = [...prev];
-                    [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                    return next;
-                  })
-                }
-              >
-                Move up
-              </button>
-              <button
-                type="button"
-                className="btn btn-line btn-small"
-                disabled={index === draftSteps.length - 1}
-                onClick={() =>
-                  setDraftSteps((prev) => {
-                    const next = [...prev];
-                    [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                    return next;
-                  })
-                }
-              >
-                Move down
-              </button>
-              <button
-                type="button"
-                className="btn btn-line btn-small"
-                onClick={() => setDraftSteps((prev) => prev.filter((_, at) => at !== index))}
-              >
-                Delete
-              </button>
+          <div key={index} className="admin-step-row">
+            <span className="admin-step-index">{listStyle === "bullets" ? "•" : `${index + 1}.`}</span>
+            <div className="admin-step-body">
+              <label className="field">
+                <span className="sr-only">Step {index + 1}</span>
+                <textarea
+                  rows={2}
+                  value={text}
+                  onChange={(event) =>
+                    setDraftSteps((prev) => prev.map((item, at) => (at === index ? event.target.value : item)))
+                  }
+                />
+              </label>
+              <div className="admin-actions">
+                <button
+                  type="button"
+                  className="btn btn-line btn-small"
+                  disabled={index === 0}
+                  onClick={() =>
+                    setDraftSteps((prev) => {
+                      const next = [...prev];
+                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                      return next;
+                    })
+                  }
+                >
+                  Move up
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line btn-small"
+                  disabled={index === draftSteps.length - 1}
+                  onClick={() =>
+                    setDraftSteps((prev) => {
+                      const next = [...prev];
+                      [next[index + 1], next[index]] = [next[index], next[index + 1]];
+                      return next;
+                    })
+                  }
+                >
+                  Move down
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-line btn-small"
+                  onClick={() => setDraftSteps((prev) => prev.filter((_, at) => at !== index))}
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
         ))}

@@ -401,7 +401,9 @@ function ImageSlotBlock({
         <article key={image.id} className="admin-image-row">
           {image.storage_path ? (
             <img src={mediaPublicUrl(image.storage_path)} alt="" className="admin-thumb" />
-          ) : null}
+          ) : (
+            <p className="admin-media-label">No image yet</p>
+          )}
           <div className="admin-image-meta">
             <label className="field">
               <span>Alt text</span>
@@ -885,20 +887,24 @@ function EventsPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
             <div className="admin-image-row">
               {event.cover_path ? (
                 <img src={mediaPublicUrl(event.cover_path)} alt="" className="admin-thumb" />
-              ) : null}
-              <label className="btn btn-line btn-small">
-                {event.cover_path ? "Replace cover" : "Upload cover"}
-                <input
-                  hidden
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/svg+xml"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void uploadCover(event.id, file);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              ) : (
+                <p className="admin-media-label">No cover yet</p>
+              )}
+              <div className="admin-image-meta">
+                <label className="btn btn-line btn-small">
+                  {event.cover_path ? "Replace cover" : "Upload cover"}
+                  <input
+                    hidden
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void uploadCover(event.id, file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
             </div>
             <div className="admin-gallery">
               <h3>Gallery</h3>
@@ -1314,36 +1320,40 @@ function FooterPanel({ data, setData, onSaved }: Omit<PanelProps, "tab" | "devic
             <div className="admin-image-row">
               {partner.logo_path ? (
                 <img src={mediaPublicUrl(partner.logo_path)} alt="" className="admin-thumb" />
-              ) : null}
-              <label className="btn btn-line btn-small">
-                Upload logo
-                <input
-                  hidden
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/svg+xml"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const form = new FormData();
-                    form.set("file", file);
-                    form.set("purpose", "partner_logo");
-                    form.set("partner_id", partner.id);
-                    form.set("folder", "partners");
-                    void adminForm<{ partner: (typeof data.partners)[number] }>("/api/admin/upload", form).then(
-                      (result) => {
-                        setData((prev) => ({
-                          ...prev,
-                          partners: prev.partners.map((item) =>
-                            item.id === partner.id ? result.partner : item,
-                          ),
-                        }));
-                        onSaved();
-                      },
-                    );
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              ) : (
+                <p className="admin-media-label">No logo yet</p>
+              )}
+              <div className="admin-image-meta">
+                <label className="btn btn-line btn-small">
+                  Upload logo
+                  <input
+                    hidden
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const form = new FormData();
+                      form.set("file", file);
+                      form.set("purpose", "partner_logo");
+                      form.set("partner_id", partner.id);
+                      form.set("folder", "partners");
+                      void adminForm<{ partner: (typeof data.partners)[number] }>("/api/admin/upload", form).then(
+                        (result) => {
+                          setData((prev) => ({
+                            ...prev,
+                            partners: prev.partners.map((item) =>
+                              item.id === partner.id ? result.partner : item,
+                            ),
+                          }));
+                          onSaved();
+                        },
+                      );
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
             </div>
             <button
               type="button"

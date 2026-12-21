@@ -275,6 +275,7 @@ body:has(.admin-shell)::after {
 }
 
 .admin-row,
+.admin-step-row,
 .admin-shell .admin-image-row {
   display: flex;
   flex-direction: column;
@@ -282,6 +283,30 @@ body:has(.admin-shell)::after {
   padding: var(--admin-space-3) 0;
   border-top: 1px solid #e2e2e2;
   min-width: 0;
+}
+
+.admin-image-meta,
+.admin-step-body {
+  display: grid;
+  gap: var(--admin-space-2);
+  min-width: 0;
+}
+
+.admin-media-label {
+  margin: 0;
+  min-width: 0;
+  color: var(--admin-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  font-weight: 650;
+  color: var(--admin-muted);
 }
 
 .admin-thumb {
@@ -293,6 +318,14 @@ body:has(.admin-shell)::after {
   border: 1px solid var(--admin-line);
   border-radius: 8px;
   background: var(--admin-paper);
+}
+
+.admin-shell input[type="file"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px;
 }
 
 .admin-muted {
@@ -670,12 +703,32 @@ body:has(.admin-shell)::after {
   gap: var(--admin-space-2);
 }
 
+.admin-gallery-grid figure {
+  display: grid;
+  gap: var(--admin-space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.admin-gallery-grid .admin-thumb {
+  width: 100%;
+  max-height: 120px;
+}
+
 .admin-faq,
 .admin-partner {
   display: grid;
   gap: var(--admin-space-3);
   padding: var(--admin-space-3) 0;
   border-top: 1px solid #e2e2e2;
+  min-width: 0;
+}
+
+.admin-faq p,
+.admin-partner p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 @media (max-width: 1023px) {
@@ -689,7 +742,14 @@ body:has(.admin-shell)::after {
   .admin-top-row .admin-btn,
   .admin-save-bar .btn,
   .admin-modal-actions .btn,
-  .admin-toast-actions button {
+  .admin-toast-actions button,
+  .admin-actions .btn,
+  .admin-actions .admin-btn,
+  .admin-inline-actions .btn,
+  .admin-image-meta .btn,
+  .admin-step-body .btn,
+  .admin-gallery-grid .btn,
+  .admin-gallery-slot .btn {
     width: auto;
   }
 
@@ -817,15 +877,22 @@ body:has(.admin-shell)::after {
     padding: var(--admin-space-4);
   }
 
-  .admin-shell .admin-image-row,
-  .admin-row {
+  .admin-shell .admin-image-row {
     display: grid;
-    grid-template-columns: 160px minmax(0, 1fr);
+    grid-template-columns: minmax(96px, 160px) minmax(0, 1fr);
     align-items: start;
     gap: var(--admin-space-3);
   }
 
-  .admin-actions {
+  .admin-step-row {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--admin-space-2);
+  }
+
+  .admin-actions,
+  .admin-inline-actions {
     flex-direction: row;
   }
 
